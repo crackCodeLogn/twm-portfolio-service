@@ -25,7 +25,7 @@ locations:
 eureka:
   client:
     serviceUrl:
-      defaultZone: http://localhost:2012/eureka/
+      defaultZone: ${EUREKA_URI:http://localhost:2012/eureka}
 
 feign:
   client:

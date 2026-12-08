@@ -64,6 +64,8 @@ public interface CompleteMarketDataService {
 
   Optional<Double> fetchLatestPrice(String imnt, int tDate);
 
+  Optional<Double> fetchLatestPrice(String imnt); // default to T-date
+
   int getBenchMarkCurrentDate();
 
   DataPacketProto.DataPacket getHeadingAtAGlance();

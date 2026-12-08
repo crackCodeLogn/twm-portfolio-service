@@ -315,10 +315,9 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
       // compute, work on it later if time be.
 
       Future<List<String>> imntsForCorrelationFuture =
-          singleThreadExecutor.submit(
-              () ->
-                  getInstrumentSelectionForCorrelationMatrixCompute(
-                      localDates, tickerDataWarehouseService, combinedImnts));
+          singleThreadExecutor.submit(() ->
+              getInstrumentSelectionForCorrelationMatrixCompute(
+                  localDates, tickerDataWarehouseService, combinedImnts));
       singleThreadExecutor.shutdown();
 
       List<String> imntsForCorrelation = imntsForCorrelationFuture.get();
@@ -379,37 +378,35 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
       }
       imntSectorMap.putIfAbsent(imnt, sectorResponse);*/
 
-      accountTypeDataListMap.forEach(
-          (accountType, dataList) -> {
-            DataNode node = dataList.getTail();
-            if (node == null) {
-              log.error("Found a null node in the datalist of {} x {}", imnt, accountType);
-            } else if (node.getInstrument() == null || node.getInstrument().getTicker() == null) {
-              log.error(
-                  "Found a null node instrument in the datalist of {} x {}", imnt, accountType);
-            } else {
-              // commented for now, as yfinance sector info is diff from codes i am using
-              /*if (imntSectorMap.get(imnt).equals(UNKNOWN_SECTOR)) {
-                String overrideSector =
-                    SanitizerUtil.sanitizeSector(node.getInstrument().getTicker().getSector());
-                log.warn("Overriding imnt {} sector to {}", imnt, overrideSector);
-                imntSectorMap.put(imnt, overrideSector);
-              }
-              String sector = imntSectorMap.get(imnt);*/
-              String sector =
-                  SanitizerUtil.sanitizeSector(node.getInstrument().getTicker().getSector());
-              imntSectorMap.put(imnt, sector);
+      accountTypeDataListMap.forEach((accountType, dataList) -> {
+        DataNode node = dataList.getTail();
+        if (node == null) {
+          log.error("Found a null node in the datalist of {} x {}", imnt, accountType);
+        } else if (node.getInstrument() == null || node.getInstrument().getTicker() == null) {
+          log.error("Found a null node instrument in the datalist of {} x {}", imnt, accountType);
+        } else {
+          // commented for now, as yfinance sector info is diff from codes i am using
+          /*if (imntSectorMap.get(imnt).equals(UNKNOWN_SECTOR)) {
+            String overrideSector =
+                SanitizerUtil.sanitizeSector(node.getInstrument().getTicker().getSector());
+            log.warn("Overriding imnt {} sector to {}", imnt, overrideSector);
+            imntSectorMap.put(imnt, overrideSector);
+          }
+          String sector = imntSectorMap.get(imnt);*/
+          String sector =
+              SanitizerUtil.sanitizeSector(node.getInstrument().getTicker().getSector());
+          imntSectorMap.put(imnt, sector);
 
-              // create placeholder for sector x account type x imnt
-              sectorLevelImntAggrMap
-                  .computeIfAbsent(sector, k -> new ConcurrentHashMap<>())
-                  .computeIfAbsent(accountType, k -> new ConcurrentHashMap<>())
-                  .computeIfAbsent(imnt, k -> 0.0);
+          // create placeholder for sector x account type x imnt
+          sectorLevelImntAggrMap
+              .computeIfAbsent(sector, k -> new ConcurrentHashMap<>())
+              .computeIfAbsent(accountType, k -> new ConcurrentHashMap<>())
+              .computeIfAbsent(imnt, k -> 0.0);
 
-              double investment = node.getAcb().getTotalAcb();
-              sectorLevelImntAggrMap.get(sector).get(accountType).put(imnt, investment);
-            }
-          });
+          double investment = node.getAcb().getTotalAcb();
+          sectorLevelImntAggrMap.get(sector).get(accountType).put(imnt, investment);
+        }
+      });
     }
 
     log.info(
@@ -418,20 +415,18 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
   }
 
   private void computeCumulativeDividend() {
-    imntDividendsMap.forEach(
-        (imnt, accountTypeMap) ->
-            accountTypeMap.forEach(
-                (accountType, dateDividendMap) -> {
-                  double sum = 0;
-                  for (List<DividendRecord> dividendRecords : dateDividendMap.values()) {
-                    for (DividendRecord dividendRecord : dividendRecords) {
-                      sum += dividendRecord.dividend();
-                    }
-                  }
-                  cumulativeImntDividendsMap
-                      .compute(imnt, (k, v) -> v == null ? new HashMap<>() : v)
-                      .put(accountType, sum);
-                }));
+    imntDividendsMap.forEach((imnt, accountTypeMap) ->
+        accountTypeMap.forEach((accountType, dateDividendMap) -> {
+          double sum = 0;
+          for (List<DividendRecord> dividendRecords : dateDividendMap.values()) {
+            for (DividendRecord dividendRecord : dividendRecords) {
+              sum += dividendRecord.dividend();
+            }
+          }
+          cumulativeImntDividendsMap
+              .compute(imnt, (k, v) -> v == null ? new HashMap<>() : v)
+              .put(accountType, sum);
+        }));
     log.info("Completed calculating sum of dividends per imnt and account type");
   }
 
@@ -501,19 +496,17 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
   @Override
   public Map<String, Double> getSectorLevelAggrDataMap(MarketDataProto.AccountType accountType) {
     Map<String, Double> sectorAggrMap = new HashMap<>();
-    sectorLevelImntAggrMap.forEach(
-        (sector, accountTypeMap) -> {
-          Map<String, Double> imntSumMap = accountTypeMap.get(accountType);
-          if (imntSumMap == null) {
-            log.debug(
-                "Did not find imnt sum map for account type {} sector {}", accountType, sector);
-          } else {
-            sectorAggrMap.computeIfAbsent(sector, k -> 0.0);
-            double sum = 0.0;
-            for (Double value : imntSumMap.values()) sum += value;
-            sectorAggrMap.put(sector, sectorAggrMap.get(sector) + sum);
-          }
-        });
+    sectorLevelImntAggrMap.forEach((sector, accountTypeMap) -> {
+      Map<String, Double> imntSumMap = accountTypeMap.get(accountType);
+      if (imntSumMap == null) {
+        log.debug("Did not find imnt sum map for account type {} sector {}", accountType, sector);
+      } else {
+        sectorAggrMap.computeIfAbsent(sector, k -> 0.0);
+        double sum = 0.0;
+        for (Double value : imntSumMap.values()) sum += value;
+        sectorAggrMap.put(sector, sectorAggrMap.get(sector) + sum);
+      }
+    });
     return sectorAggrMap;
   }
 
@@ -521,23 +514,21 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
   public Map<String, String> getSectorLevelImntAggrDataMap(
       MarketDataProto.AccountType accountType) {
     Map<String, StringBuilder> sectorImntAggrMap = new HashMap<>();
-    sectorLevelImntAggrMap.forEach(
-        (sector, accountTypeMap) -> {
-          Map<String, Double> imntSumMap = accountTypeMap.get(accountType);
-          if (imntSumMap == null) {
-            log.debug(
-                "Did not find imnt sum map for account type {} sector {} for getSectorLevelImntAggrDataMap",
-                accountType,
-                sector);
-          } else {
-            sectorImntAggrMap.computeIfAbsent(sector, k -> new StringBuilder());
-            imntSumMap.forEach(
-                (imnt, val) -> {
-                  String outputVal = String.format("%s=%.02f|", imnt, val);
-                  sectorImntAggrMap.get(sector).append(outputVal);
-                });
-          }
+    sectorLevelImntAggrMap.forEach((sector, accountTypeMap) -> {
+      Map<String, Double> imntSumMap = accountTypeMap.get(accountType);
+      if (imntSumMap == null) {
+        log.debug(
+            "Did not find imnt sum map for account type {} sector {} for getSectorLevelImntAggrDataMap",
+            accountType,
+            sector);
+      } else {
+        sectorImntAggrMap.computeIfAbsent(sector, k -> new StringBuilder());
+        imntSumMap.forEach((imnt, val) -> {
+          String outputVal = String.format("%s=%.02f|", imnt, val);
+          sectorImntAggrMap.get(sector).append(outputVal);
         });
+      }
+    });
 
     Map<String, String> outputMap = new HashMap<>();
     sectorImntAggrMap.forEach(
@@ -552,43 +543,41 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
     Map<String, String> bestAndWorstPerformerMap = new HashMap<>();
     Map<String, List<Double>> imntInfoListMap = new HashMap<>();
 
-    unrealizedImntPnLMap.forEach(
-        (imnt, accountTypeMap) -> {
-          if (accountTypeMap.containsKey(accountType)) {
-            Map.Entry<Integer, Double> dateValueEntry =
-                accountTypeMap.get(accountType).floorEntry(TODAY_DATE);
-            if (dateValueEntry != null) {
-              double currentValuationPnL = dateValueEntry.getValue();
+    unrealizedImntPnLMap.forEach((imnt, accountTypeMap) -> {
+      if (accountTypeMap.containsKey(accountType)) {
+        Map.Entry<Integer, Double> dateValueEntry =
+            accountTypeMap.get(accountType).floorEntry(TODAY_DATE);
+        if (dateValueEntry != null) {
+          double currentValuationPnL = dateValueEntry.getValue();
 
-              DataNode lastImntNode = marketData.get(imnt).get(accountType).getTail();
-              double investmentActual =
-                  lastImntNode.getAcb().getAcbPerUnit() * lastImntNode.getRunningQuantity();
-              double qty = lastImntNode.getRunningQuantity();
+          DataNode lastImntNode = marketData.get(imnt).get(accountType).getTail();
+          double investmentActual =
+              lastImntNode.getAcb().getAcbPerUnit() * lastImntNode.getRunningQuantity();
+          double qty = lastImntNode.getRunningQuantity();
 
-              if (qty > 0.0) {
-                imntInfoListMap.put(
-                    imnt, Lists.newArrayList(currentValuationPnL, investmentActual, qty));
-              }
-            }
+          if (qty > 0.0) {
+            imntInfoListMap.put(
+                imnt, Lists.newArrayList(currentValuationPnL, investmentActual, qty));
           }
-        });
+        }
+      }
+    });
 
     if (includeDividends) {
       log.info("Including dividend and sells in the best and worst performers calculation");
-      imntInfoListMap.forEach(
-          (imnt, infoList) -> {
-            if (realizedImntWithDividendPnLMap.containsKey(imnt)
-                && realizedImntWithDividendPnLMap.get(imnt).containsKey(accountType)) {
-              double combinedValuation =
-                  infoList.get(0)
-                      + realizedImntWithDividendPnLMap
-                          .get(imnt)
-                          .get(accountType)
-                          .floorEntry(TODAY_DATE)
-                          .getValue();
-              infoList.set(0, combinedValuation);
-            }
-          });
+      imntInfoListMap.forEach((imnt, infoList) -> {
+        if (realizedImntWithDividendPnLMap.containsKey(imnt)
+            && realizedImntWithDividendPnLMap.get(imnt).containsKey(accountType)) {
+          double combinedValuation =
+              infoList.get(0)
+                  + realizedImntWithDividendPnLMap
+                      .get(imnt)
+                      .get(accountType)
+                      .floorEntry(TODAY_DATE)
+                      .getValue();
+          infoList.set(0, combinedValuation);
+        }
+      });
     }
 
     List<ImntValuationCurrentPnLAndActual> collectionData = new ArrayList<>(imntInfoListMap.size());
@@ -623,25 +612,24 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
       collectionData = tmpList;
     }
 
-    collectionData.forEach(
-        imntValuationCurrentPnLAndActual -> {
-          log.debug(
-              "[{}] {} => {}, {}, {}, {}",
-              accountType,
-              imntValuationCurrentPnLAndActual.imnt(),
+    collectionData.forEach(imntValuationCurrentPnLAndActual -> {
+      log.debug(
+          "[{}] {} => {}, {}, {}, {}",
+          accountType,
+          imntValuationCurrentPnLAndActual.imnt(),
+          imntValuationCurrentPnLAndActual.currentValuationPnL(),
+          imntValuationCurrentPnLAndActual.investmentActual(),
+          imntValuationCurrentPnLAndActual.pnlPercentage(),
+          imntValuationCurrentPnLAndActual.qty());
+
+      bestAndWorstPerformerMap.put(
+          imntValuationCurrentPnLAndActual.imnt(),
+          String.format(
+              "%.02f|%.02f|%.02f",
               imntValuationCurrentPnLAndActual.currentValuationPnL(),
               imntValuationCurrentPnLAndActual.investmentActual(),
-              imntValuationCurrentPnLAndActual.pnlPercentage(),
-              imntValuationCurrentPnLAndActual.qty());
-
-          bestAndWorstPerformerMap.put(
-              imntValuationCurrentPnLAndActual.imnt(),
-              String.format(
-                  "%.02f|%.02f|%.02f",
-                  imntValuationCurrentPnLAndActual.currentValuationPnL(),
-                  imntValuationCurrentPnLAndActual.investmentActual(),
-                  imntValuationCurrentPnLAndActual.qty()));
-        });
+              imntValuationCurrentPnLAndActual.qty()));
+    });
 
     return bestAndWorstPerformerMap;
   }
@@ -653,12 +641,11 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
         getImntValuationPortfolioLevel(includeDividendsForCurrentVal);
     imntValuationMap
         .values()
-        .forEach(
-            kv -> {
-              List<String> vals = new ArrayList<>(kv.size());
-              kv.forEach((k, v) -> vals.add(String.format("%s=%s", k, v)));
-              valuations.add(StringUtils.join(vals, "|"));
-            });
+        .forEach(kv -> {
+          List<String> vals = new ArrayList<>(kv.size());
+          kv.forEach((k, v) -> vals.add(String.format("%s=%s", k, v)));
+          valuations.add(StringUtils.join(vals, "|"));
+        });
     return valuations;
   }
 
@@ -730,64 +717,55 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
       return new HashMap<>();
     }
 
-    marketData.forEach(
-        (imnt, accountTypeDataListMap) -> {
-          Set<MarketDataProto.AccountType> accountTypesToLookAt =
-              optionalAccountType.isEmpty()
-                  ? accountTypeDataListMap.keySet()
-                  : Sets.newHashSet(optionalAccountType.get());
+    marketData.forEach((imnt, accountTypeDataListMap) -> {
+      Set<MarketDataProto.AccountType> accountTypesToLookAt =
+          optionalAccountType.isEmpty()
+              ? accountTypeDataListMap.keySet()
+              : Sets.newHashSet(optionalAccountType.get());
 
-          List<Double> currentVal = Lists.newArrayList(0.0);
-          accountTypesToLookAt.stream()
-              .filter(accountTypeDataListMap::containsKey)
-              .forEach(
-                  accountType -> {
-                    imnts.add(imnt);
-                    DataNode node = accountTypeDataListMap.get(accountType).getTail();
-                    double bookVal = node.getAcb().getAcbPerUnit() * node.getRunningQuantity();
-                    double pnl =
-                        unrealizedImntPnLMap
-                            .get(imnt)
-                            .get(accountType)
-                            .floorEntry(TODAY_DATE)
-                            .getValue();
-                    double totalDiv =
-                        cumulativeImntDividendsMap.containsKey(imnt)
-                            ? cumulativeImntDividendsMap.get(imnt).getOrDefault(accountType, 0.0)
-                            : 0.0;
-                    double qty = node.getRunningQuantity();
-                    double pnlWithDiv = pnl + (includeDividendsForCurrentVal ? totalDiv : 0.0);
+      List<Double> currentVal = Lists.newArrayList(0.0);
+      accountTypesToLookAt.stream()
+          .filter(accountTypeDataListMap::containsKey)
+          .forEach(accountType -> {
+            imnts.add(imnt);
+            DataNode node = accountTypeDataListMap.get(accountType).getTail();
+            double bookVal = node.getAcb().getAcbPerUnit() * node.getRunningQuantity();
+            double pnl =
+                unrealizedImntPnLMap.get(imnt).get(accountType).floorEntry(TODAY_DATE).getValue();
+            double totalDiv =
+                cumulativeImntDividendsMap.containsKey(imnt)
+                    ? cumulativeImntDividendsMap.get(imnt).getOrDefault(accountType, 0.0)
+                    : 0.0;
+            double qty = node.getRunningQuantity();
+            double pnlWithDiv = pnl + (includeDividendsForCurrentVal ? totalDiv : 0.0);
 
-                    values.set(
-                        keyLookup.get(KEY_BOOK_VAL),
-                        values.get(keyLookup.get(KEY_BOOK_VAL)) + bookVal);
-                    values.set(
-                        keyLookup.get(KEY_PNL), values.get(keyLookup.get(KEY_PNL)) + pnlWithDiv);
-                    values.set(
-                        keyLookup.get(KEY_TOTAL_DIV),
-                        values.get(keyLookup.get(KEY_TOTAL_DIV)) + totalDiv);
-                    values.set(keyLookup.get(KEY_QTY), values.get(keyLookup.get(KEY_QTY)) + qty);
+            values.set(
+                keyLookup.get(KEY_BOOK_VAL), values.get(keyLookup.get(KEY_BOOK_VAL)) + bookVal);
+            values.set(keyLookup.get(KEY_PNL), values.get(keyLookup.get(KEY_PNL)) + pnlWithDiv);
+            values.set(
+                keyLookup.get(KEY_TOTAL_DIV), values.get(keyLookup.get(KEY_TOTAL_DIV)) + totalDiv);
+            values.set(keyLookup.get(KEY_QTY), values.get(keyLookup.get(KEY_QTY)) + qty);
 
-                    currentVal.set(0, currentVal.get(0) + bookVal + pnlWithDiv);
-                  });
+            currentVal.set(0, currentVal.get(0) + bookVal + pnlWithDiv);
+          });
 
-          if (currentVal.get(0) > 0.0) {
-            imntCurrentValMapForWeight.put(imnt, currentVal.get(0));
+      if (currentVal.get(0) > 0.0) {
+        imntCurrentValMapForWeight.put(imnt, currentVal.get(0));
 
-            Double beta = instrumentMetaDataService.getBeta(imnt).orElse(0.0);
-            imntBetaMap.put(imnt, beta);
-            if (beta.equals(0.0)) log.warn("Beta for imnt {} not found", imnt);
+        Double beta = instrumentMetaDataService.getBeta(imnt).orElse(0.0);
+        imntBetaMap.put(imnt, beta);
+        if (beta.equals(0.0)) log.warn("Beta for imnt {} not found", imnt);
 
-            Double divYield = instrumentMetaDataService.getDividendYield(imnt).orElse(0.0);
-            imntDivYieldMap.put(imnt, divYield);
-            if (divYield.equals(0.0)) log.warn("Div Yield for imnt {} not found", imnt);
+        Double divYield = instrumentMetaDataService.getDividendYield(imnt).orElse(0.0);
+        imntDivYieldMap.put(imnt, divYield);
+        if (divYield.equals(0.0)) log.warn("Div Yield for imnt {} not found", imnt);
 
-            Double imntEpr =
-                computeMarketStatisticsService.computeExpectedReturn(
-                    beta, riskFreeReturn.get(), marketReturn.get());
-            imntEprMap.put(imnt, imntEpr);
-          }
-        });
+        Double imntEpr =
+            computeMarketStatisticsService.computeExpectedReturn(
+                beta, riskFreeReturn.get(), marketReturn.get());
+        imntEprMap.put(imnt, imntEpr);
+      }
+    });
     double currentValForBeta = 0.0;
     double totalCurrentVal = 0.0;
     for (Map.Entry<String, Double> entry : imntCurrentValMapForWeight.entrySet()) {
@@ -954,13 +932,12 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
     Optional<Table<String, String, Double>> optionalMatrix = correlationMatrix;
     if (optionalMatrix.isPresent()) {
       List<String> imnts = new ArrayList<>();
-      marketData.forEach(
-          (imnt, accountTypeValueMap) -> {
-            if (accountTypeValueMap.containsKey(accType)
-                && optionalMatrix.get().rowKeySet().contains(imnt)
-                && accountTypeValueMap.get(accType).getTail().getRunningQuantity() >= 0.001)
-              imnts.add(imnt);
-          });
+      marketData.forEach((imnt, accountTypeValueMap) -> {
+        if (accountTypeValueMap.containsKey(accType)
+            && optionalMatrix.get().rowKeySet().contains(imnt)
+            && accountTypeValueMap.get(accType).getTail().getRunningQuantity() >= 0.001)
+          imnts.add(imnt);
+      });
       return getCorrelationMatrix(imnts);
     }
     return Optional.empty();
@@ -973,27 +950,26 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
     Map<String, Pair<String, Double>> sectorMaxImntValuationMap = new HashMap<>();
     Map<String, String> imntNewLabelMap = new HashMap<>();
 
-    imntSectorMap.forEach(
-        (imnt, sector) -> {
-          Double imntCurrentVal =
-              Double.parseDouble(imntValuationPortfolioLevel.get(imnt).get(KEY_CURRENT_VAL));
-          imntNewLabelMap.put(
-              imnt,
-              String.format(
-                  "%s|%s",
-                  SanitizerUtil.sanitizeStringOnLength(
-                      imntValuationPortfolioLevel.get(imnt).get(KEY_SECTOR), 7),
-                  imnt.substring(0, imnt.lastIndexOf('.'))));
+    imntSectorMap.forEach((imnt, sector) -> {
+      Double imntCurrentVal =
+          Double.parseDouble(imntValuationPortfolioLevel.get(imnt).get(KEY_CURRENT_VAL));
+      imntNewLabelMap.put(
+          imnt,
+          String.format(
+              "%s|%s",
+              SanitizerUtil.sanitizeStringOnLength(
+                  imntValuationPortfolioLevel.get(imnt).get(KEY_SECTOR), 7),
+              imnt.substring(0, imnt.lastIndexOf('.'))));
 
-          if (!sectorMaxImntValuationMap.containsKey(sector))
-            sectorMaxImntValuationMap.put(sector, Pair.of(imnt, imntCurrentVal));
-          else {
-            Double existingSectorImntCurrentVal = sectorMaxImntValuationMap.get(sector).getValue();
-            if (imntCurrentVal > existingSectorImntCurrentVal) {
-              sectorMaxImntValuationMap.put(sector, Pair.of(imnt, imntCurrentVal));
-            }
-          }
-        });
+      if (!sectorMaxImntValuationMap.containsKey(sector))
+        sectorMaxImntValuationMap.put(sector, Pair.of(imnt, imntCurrentVal));
+      else {
+        Double existingSectorImntCurrentVal = sectorMaxImntValuationMap.get(sector).getValue();
+        if (imntCurrentVal > existingSectorImntCurrentVal) {
+          sectorMaxImntValuationMap.put(sector, Pair.of(imnt, imntCurrentVal));
+        }
+      }
+    });
 
     log.info("Sector level max imnt details: {}", sectorMaxImntValuationMap);
 
@@ -1165,10 +1141,9 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
         !forcedInstruments.isEmpty()
             ? forcedInstruments.stream().toList()
             : marketData.entrySet().stream()
-                .filter(
-                    e ->
-                        e.getValue().containsKey(accountType)
-                            && !exemptInstruments.contains(e.getKey()))
+                .filter(e ->
+                    e.getValue().containsKey(accountType)
+                        && !exemptInstruments.contains(e.getKey()))
                 .map(Map.Entry::getKey)
                 .toList();
     Set<String> imntsInScope = new TreeSet<>(accountTypeImnts);
@@ -1391,20 +1366,19 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
   public MarketDataProto.Portfolio getAllDividendsReceived() {
     List<MarketDataProto.Instrument> allDividendsForPortfolio =
         allDividends.stream()
-            .map(
-                dividendRecord ->
-                    MarketDataProto.Instrument.newBuilder()
-                        .setTicker(
-                            MarketDataProto.Ticker.newBuilder()
-                                .setSymbol(dividendRecord.symbol())
-                                .addData(
-                                    MarketDataProto.Value.newBuilder()
-                                        .setDate(dividendRecord.date())
-                                        .setPrice(dividendRecord.dividend())
-                                        .build())
-                                .build())
-                        .setAccountType(dividendRecord.accountType())
-                        .build())
+            .map(dividendRecord ->
+                MarketDataProto.Instrument.newBuilder()
+                    .setTicker(
+                        MarketDataProto.Ticker.newBuilder()
+                            .setSymbol(dividendRecord.symbol())
+                            .addData(
+                                MarketDataProto.Value.newBuilder()
+                                    .setDate(dividendRecord.date())
+                                    .setPrice(dividendRecord.dividend())
+                                    .build())
+                            .build())
+                    .setAccountType(dividendRecord.accountType())
+                    .build())
             .toList();
 
     return MarketDataProto.Portfolio.newBuilder()
@@ -1430,19 +1404,23 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
     return Optional.empty();
   }
 
+  @Override
+  public Optional<Double> fetchLatestPrice(String imnt) {
+    return fetchLatestPrice(imnt, TODAY_DATE);
+  }
+
   void populate(MarketDataProto.Portfolio portfolio) {
     portfolio
         .getInstrumentsList()
-        .forEach(
-            instrument -> {
-              marketData.computeIfAbsent(instrument.getTicker().getSymbol(), k -> new HashMap<>());
+        .forEach(instrument -> {
+          marketData.computeIfAbsent(instrument.getTicker().getSymbol(), k -> new HashMap<>());
 
-              Map<MarketDataProto.AccountType, DataList> dataListMap =
-                  marketData.get(instrument.getTicker().getSymbol());
-              dataListMap.computeIfAbsent(instrument.getAccountType(), k -> new DataList());
+          Map<MarketDataProto.AccountType, DataList> dataListMap =
+              marketData.get(instrument.getTicker().getSymbol());
+          dataListMap.computeIfAbsent(instrument.getAccountType(), k -> new DataList());
 
-              dataListMap.get(instrument.getAccountType()).addBlock(instrument);
-            });
+          dataListMap.get(instrument.getAccountType()).addBlock(instrument);
+        });
   }
 
   void populateDividends(MarketDataProto.Portfolio portfolio) {
@@ -1501,11 +1479,10 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
       accountTypes.forEach(
           accountType -> typeDivTargetMap.put(accountType, cumulativeDivs.get(accountType)));
 
-      typeDivBaseMap.forEach(
-          (type, div) -> {
-            typeDivTargetMap.compute(type, (k, v) -> sanitizeDouble(v) + div);
-            cumulativeDivs.put(type, cumulativeDivs.getOrDefault(type, 0.0) + div);
-          });
+      typeDivBaseMap.forEach((type, div) -> {
+        typeDivTargetMap.compute(type, (k, v) -> sanitizeDouble(v) + div);
+        cumulativeDivs.put(type, cumulativeDivs.getOrDefault(type, 0.0) + div);
+      });
     }
     /*
     LocalDate localDate = DateFormatUtil.getLocalDate(divDate);
@@ -1542,13 +1519,12 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
     this.localDates = new ArrayList<>(dates);
 
     Set<Integer> localDates = new HashSet<>();
-    dates.forEach(
-        date -> {
-          dateLocalDateCache.add(date);
-          int intDate = dateLocalDateCache.get(date).getAsInt();
-          localDates.add(intDate);
-          this.integerDates.add(intDate);
-        });
+    dates.forEach(date -> {
+      dateLocalDateCache.add(date);
+      int intDate = dateLocalDateCache.get(date).getAsInt();
+      localDates.add(intDate);
+      this.integerDates.add(intDate);
+    });
     Set<Integer> dividendDates = getDividendDates();
     boolean toSort = false;
     for (Integer dividendDate : dividendDates) {
@@ -1716,59 +1692,55 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
   void populateSellPnlData() {
     AtomicInteger sellRecs = new AtomicInteger(0);
     AtomicDouble totalSellPnL = new AtomicDouble(0.0);
-    marketData.forEach(
-        (imnt, accountTypeDataListMap) ->
-            accountTypeDataListMap.forEach(
-                (acctType, dataList) -> {
-                  DataNode node = dataList.getHead();
-                  boolean failed = false;
-                  while (node != null) {
-                    if (node.getInstrument().getDirection() == MarketDataProto.Direction.SELL) {
-                      if (node.getPrev() == null) {
-                        log.error("Cannot handle short sell yet.");
-                        failed = true;
-                        break;
-                      }
-                      DataNode prev = node.getPrev();
-                      double soldQty = node.getInstrument().getQty();
-                      double soldPps =
-                          Double.parseDouble(
-                              node.getInstrument().getMetaDataMap().get("pricePerShare"));
-                      ACB preAcb = prev.getAcb();
-                      ACB currentAcb = node.getAcb();
-                      double pnl = (soldPps - preAcb.getAcbPerUnit()) * soldQty;
-                      double soldPrice = node.getInstrument().getTicker().getData(0).getPrice();
-                      int date = node.getInstrument().getTicker().getData(0).getDate();
-                      boolean closingPosition = node.getRunningQuantity() <= 0.0;
-                      SellRecord sellRecord =
-                          new SellRecord(
-                              imnt,
-                              date,
-                              acctType,
-                              soldQty,
-                              pnl,
-                              soldPps,
-                              preAcb,
-                              soldPrice,
-                              currentAcb,
-                              closingPosition);
+    marketData.forEach((imnt, accountTypeDataListMap) ->
+        accountTypeDataListMap.forEach((acctType, dataList) -> {
+          DataNode node = dataList.getHead();
+          boolean failed = false;
+          while (node != null) {
+            if (node.getInstrument().getDirection() == MarketDataProto.Direction.SELL) {
+              if (node.getPrev() == null) {
+                log.error("Cannot handle short sell yet.");
+                failed = true;
+                break;
+              }
+              DataNode prev = node.getPrev();
+              double soldQty = node.getInstrument().getQty();
+              double soldPps =
+                  Double.parseDouble(node.getInstrument().getMetaDataMap().get("pricePerShare"));
+              ACB preAcb = prev.getAcb();
+              ACB currentAcb = node.getAcb();
+              double pnl = (soldPps - preAcb.getAcbPerUnit()) * soldQty;
+              double soldPrice = node.getInstrument().getTicker().getData(0).getPrice();
+              int date = node.getInstrument().getTicker().getData(0).getDate();
+              boolean closingPosition = node.getRunningQuantity() <= 0.0;
+              SellRecord sellRecord =
+                  new SellRecord(
+                      imnt,
+                      date,
+                      acctType,
+                      soldQty,
+                      pnl,
+                      soldPps,
+                      preAcb,
+                      soldPrice,
+                      currentAcb,
+                      closingPosition);
 
-                      // init part
-                      Map<MarketDataProto.AccountType, TreeMap<Integer, List<SellRecord>>>
-                          acctDateSellMap =
-                              imntSellRecordMap.computeIfAbsent(imnt, k -> new HashMap<>());
-                      acctDateSellMap.computeIfAbsent(acctType, k -> new TreeMap<>());
-                      acctDateSellMap.get(acctType).computeIfAbsent(date, k -> new ArrayList<>());
+              // init part
+              Map<MarketDataProto.AccountType, TreeMap<Integer, List<SellRecord>>> acctDateSellMap =
+                  imntSellRecordMap.computeIfAbsent(imnt, k -> new HashMap<>());
+              acctDateSellMap.computeIfAbsent(acctType, k -> new TreeMap<>());
+              acctDateSellMap.get(acctType).computeIfAbsent(date, k -> new ArrayList<>());
 
-                      // actual insertion
-                      acctDateSellMap.get(acctType).get(date).add(sellRecord);
-                      sellRecs.incrementAndGet();
-                      totalSellPnL.addAndGet(pnl);
-                      log.info("{} -> {}", imnt, sellRecord);
-                    }
-                    node = node.getNext();
-                  }
-                }));
+              // actual insertion
+              acctDateSellMap.get(acctType).get(date).add(sellRecord);
+              sellRecs.incrementAndGet();
+              totalSellPnL.addAndGet(pnl);
+              log.info("{} -> {}", imnt, sellRecord);
+            }
+            node = node.getNext();
+          }
+        }));
     log.info(
         "Populated {} sell records, with a total sell pnL of ${}",
         sellRecs.get(),
@@ -1783,17 +1755,15 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
     List<SellRecord> sellRecords = new ArrayList<>(100);
     imntSellRecordMap
         .values()
-        .forEach(
-            acctTypeDateSellListMap ->
-                filterAccountTypes.forEach(
-                    filterAccountType -> {
-                      if (acctTypeDateSellListMap.containsKey(filterAccountType)) {
-                        acctTypeDateSellListMap
-                            .get(filterAccountType)
-                            .values()
-                            .forEach(sellRecords::addAll);
-                      }
-                    }));
+        .forEach(acctTypeDateSellListMap ->
+            filterAccountTypes.forEach(filterAccountType -> {
+              if (acctTypeDateSellListMap.containsKey(filterAccountType)) {
+                acctTypeDateSellListMap
+                    .get(filterAccountType)
+                    .values()
+                    .forEach(sellRecords::addAll);
+              }
+            }));
     return sellRecords;
   }
 
@@ -1853,19 +1823,14 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
     // copies
 
     // deep copy realizedImntPnLMap -> realizedImntWithDividendPnLMap
-    realizedImntPnLMap.forEach(
-        (imnt, typeDatePriceMap) ->
-            typeDatePriceMap.forEach(
-                (type, datePriceMap) ->
-                    datePriceMap.forEach(
-                        (date, price) -> {
-                          Map<MarketDataProto.AccountType, TreeMap<Integer, Double>> imntMap =
-                              realizedImntWithDividendPnLMap.computeIfAbsent(
-                                  imnt, k -> new HashMap<>());
-                          Map<Integer, Double> dtPriceMap =
-                              imntMap.computeIfAbsent(type, k -> new TreeMap<>());
-                          dtPriceMap.put(date, price);
-                        })));
+    realizedImntPnLMap.forEach((imnt, typeDatePriceMap) ->
+        typeDatePriceMap.forEach((type, datePriceMap) ->
+            datePriceMap.forEach((date, price) -> {
+              Map<MarketDataProto.AccountType, TreeMap<Integer, Double>> imntMap =
+                  realizedImntWithDividendPnLMap.computeIfAbsent(imnt, k -> new HashMap<>());
+              Map<Integer, Double> dtPriceMap = imntMap.computeIfAbsent(type, k -> new TreeMap<>());
+              dtPriceMap.put(date, price);
+            })));
     // deep copy completed
 
     // populate realizedImntWithDividendPnLMap
@@ -1873,80 +1838,66 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
       Map<MarketDataProto.AccountType, TreeMap<Integer, List<DividendRecord>>> accountTypeMapMap =
           imntDividendsMap.get(dividendTicker);
 
-      accountTypeMapMap.forEach(
-          (accountType, dateRecordMap) ->
-              dateRecordMap.forEach(
-                  (date, records) -> {
-                    // init
-                    Map<MarketDataProto.AccountType, TreeMap<Integer, Double>> typeMapMap =
-                        realizedImntWithDividendPnLMap.computeIfAbsent(
-                            dividendTicker,
-                            k2 -> new HashMap<>()); // for CAD manufactured kind of things
-                    typeMapMap.computeIfAbsent(accountType, k1 -> new TreeMap<>());
-                    typeMapMap.get(accountType).putIfAbsent(0, 0.0); // baseline
+      accountTypeMapMap.forEach((accountType, dateRecordMap) ->
+          dateRecordMap.forEach((date, records) -> {
+            // init
+            Map<MarketDataProto.AccountType, TreeMap<Integer, Double>> typeMapMap =
+                realizedImntWithDividendPnLMap.computeIfAbsent(
+                    dividendTicker, k2 -> new HashMap<>()); // for CAD manufactured kind of things
+            typeMapMap.computeIfAbsent(accountType, k1 -> new TreeMap<>());
+            typeMapMap.get(accountType).putIfAbsent(0, 0.0); // baseline
 
-                    int dateTMinus1 =
-                        DateFormatUtil.getDate(dateLocalDateCache.get(date).get().minusDays(1));
-                    Double realizedPnLTMinus1 =
-                        typeMapMap.get(accountType).floorEntry(dateTMinus1).getValue();
+            int dateTMinus1 =
+                DateFormatUtil.getDate(dateLocalDateCache.get(date).get().minusDays(1));
+            Double realizedPnLTMinus1 =
+                typeMapMap.get(accountType).floorEntry(dateTMinus1).getValue();
 
-                    typeMapMap
-                        .get(accountType)
-                        .compute(
-                            date,
-                            (k1, v1) -> {
-                              double dividendSum = 0.0;
-                              for (DividendRecord record : records)
-                                dividendSum += record.dividend();
-                              return sanitizeDouble(v1)
-                                  + dividendSum
-                                  + sanitizeDouble(realizedPnLTMinus1);
-                            });
-                  }));
+            typeMapMap
+                .get(accountType)
+                .compute(
+                    date,
+                    (k1, v1) -> {
+                      double dividendSum = 0.0;
+                      for (DividendRecord record : records) dividendSum += record.dividend();
+                      return sanitizeDouble(v1) + dividendSum + sanitizeDouble(realizedPnLTMinus1);
+                    });
+          }));
     }
 
     // compute for adding to realizedWithDividendDatePnLMap
     realizedWithDividendDatePnLMap.put(0, new HashMap<>());
     accountTypes.forEach(type -> realizedWithDividendDatePnLMap.get(0).put(type, 0.0)); // baseline
-    dates.forEach(
-        localDate -> {
-          int date = dateLocalDateCache.get(localDate).getAsInt();
-          realizedWithDividendDatePnLMap.putIfAbsent(date, new HashMap<>());
-          Map<MarketDataProto.AccountType, Double> typePnLRealizedWithDivDatePnLMap =
-              realizedWithDividendDatePnLMap.get(date);
+    dates.forEach(localDate -> {
+      int date = dateLocalDateCache.get(localDate).getAsInt();
+      realizedWithDividendDatePnLMap.putIfAbsent(date, new HashMap<>());
+      Map<MarketDataProto.AccountType, Double> typePnLRealizedWithDivDatePnLMap =
+          realizedWithDividendDatePnLMap.get(date);
 
-          accountTypes.forEach(
-              accountType -> {
-                typePnLRealizedWithDivDatePnLMap.putIfAbsent(accountType, 0.0);
+      accountTypes.forEach(accountType -> {
+        typePnLRealizedWithDivDatePnLMap.putIfAbsent(accountType, 0.0);
 
-                //                System.out.println(date);
-                //                System.out.println(accountType);
+        //                System.out.println(date);
+        //                System.out.println(accountType);
 
-                int dateTMinus1 =
-                    DateFormatUtil.getDate(dateLocalDateCache.get(date).get().minusDays(1));
-                Double realizedTMinus1 =
-                    realizedWithDividendDatePnLMap
-                        .floorEntry(dateTMinus1)
-                        .getValue()
-                        .get(accountType);
+        int dateTMinus1 = DateFormatUtil.getDate(dateLocalDateCache.get(date).get().minusDays(1));
+        Double realizedTMinus1 =
+            realizedWithDividendDatePnLMap.floorEntry(dateTMinus1).getValue().get(accountType);
 
-                Double dividendValue =
-                    dateDividendsMap.containsKey(date)
-                        ? dateDividendsMap.get(date).get(accountType)
-                        : null;
-                Double realizedValue =
-                    realizedDatePnLMap.containsKey(date)
-                        ? realizedDatePnLMap.get(date).get(accountType)
-                        : null;
+        Double dividendValue =
+            dateDividendsMap.containsKey(date) ? dateDividendsMap.get(date).get(accountType) : null;
+        Double realizedValue =
+            realizedDatePnLMap.containsKey(date)
+                ? realizedDatePnLMap.get(date).get(accountType)
+                : null;
 
-                double totalValue =
-                    sanitizeDouble(realizedTMinus1)
-                        + sanitizeDouble(dividendValue)
-                        + sanitizeDouble(realizedValue);
-                typePnLRealizedWithDivDatePnLMap.compute(
-                    accountType, (k, v) -> sanitizeDouble(v) + totalValue);
-              });
-        });
+        double totalValue =
+            sanitizeDouble(realizedTMinus1)
+                + sanitizeDouble(dividendValue)
+                + sanitizeDouble(realizedValue);
+        typePnLRealizedWithDivDatePnLMap.compute(
+            accountType, (k, v) -> sanitizeDouble(v) + totalValue);
+      });
+    });
   }
 
   private Set<Integer> getDividendDates() {
@@ -2033,30 +1984,29 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
   private void computeCombinedPnL(List<LocalDate> dates) {
     List<MarketDataProto.AccountType> accountTypes = getAccountTypes();
 
-    dates.forEach(
-        localDate -> {
-          int date = dateLocalDateCache.get(localDate).getAsInt();
-          for (MarketDataProto.AccountType type : accountTypes) {
-            Double unrealizedPnL = null;
-            Double realizedPnL = null;
-            if (unrealizedDatePnLMap.containsKey(date)) {
-              unrealizedPnL = unrealizedDatePnLMap.get(date).get(type);
-            }
-            if (realizedDatePnLMap.containsKey(date)) {
-              realizedPnL = realizedDatePnLMap.get(date).get(type);
-            }
-            if (realizedPnL == null && unrealizedPnL == null) {
-              continue;
-            }
-            double combinedPnL = sanitizeDouble(unrealizedPnL) + sanitizeDouble(realizedPnL);
+    dates.forEach(localDate -> {
+      int date = dateLocalDateCache.get(localDate).getAsInt();
+      for (MarketDataProto.AccountType type : accountTypes) {
+        Double unrealizedPnL = null;
+        Double realizedPnL = null;
+        if (unrealizedDatePnLMap.containsKey(date)) {
+          unrealizedPnL = unrealizedDatePnLMap.get(date).get(type);
+        }
+        if (realizedDatePnLMap.containsKey(date)) {
+          realizedPnL = realizedDatePnLMap.get(date).get(type);
+        }
+        if (realizedPnL == null && unrealizedPnL == null) {
+          continue;
+        }
+        double combinedPnL = sanitizeDouble(unrealizedPnL) + sanitizeDouble(realizedPnL);
 
-            if (date == TODAY_DATE)
-              log.info("combined pnL {} x {} => pnl= {}", date, type.name(), combinedPnL);
+        if (date == TODAY_DATE)
+          log.info("combined pnL {} x {} => pnl= {}", date, type.name(), combinedPnL);
 
-            combinedDatePnLMap.computeIfAbsent(date, k -> new HashMap<>());
-            combinedDatePnLMap.get(date).compute(type, (k, v) -> sanitizeDouble(v) + combinedPnL);
-          }
-        });
+        combinedDatePnLMap.computeIfAbsent(date, k -> new HashMap<>());
+        combinedDatePnLMap.get(date).compute(type, (k, v) -> sanitizeDouble(v) + combinedPnL);
+      }
+    });
   }
 
   private void computeCombinedPnLCumulative() {
@@ -2064,76 +2014,68 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
     getAccountTypes()
         .forEach(accountType -> combinedDatePnLCumulativeMap.get(0).put(accountType, 0.0));
 
-    combinedDatePnLMap.forEach(
-        (date, accountTypePnLMap) ->
-            accountTypePnLMap.forEach(
-                ((accountType, combinedPnL) -> {
-                  Double realizedImntWithDivPnL =
-                      realizedWithDividendDatePnLMap.floorEntry(date).getValue().get(accountType);
-                  Double unrealizedPnL =
-                      unrealizedDatePnLMap.containsKey(date)
-                          ? unrealizedDatePnLMap.get(date).get(accountType)
-                          : null;
-                  double cumulativeCombinedPnL =
-                      sanitizeDouble(realizedImntWithDivPnL) + sanitizeDouble(unrealizedPnL);
-                  Map<MarketDataProto.AccountType, Double> typeDoubleMap =
-                      combinedDatePnLCumulativeMap.computeIfAbsent(date, k -> new HashMap<>());
-                  typeDoubleMap.put(accountType, cumulativeCombinedPnL);
-                })));
+    combinedDatePnLMap.forEach((date, accountTypePnLMap) ->
+        accountTypePnLMap.forEach(
+            ((accountType, combinedPnL) -> {
+              Double realizedImntWithDivPnL =
+                  realizedWithDividendDatePnLMap.floorEntry(date).getValue().get(accountType);
+              Double unrealizedPnL =
+                  unrealizedDatePnLMap.containsKey(date)
+                      ? unrealizedDatePnLMap.get(date).get(accountType)
+                      : null;
+              double cumulativeCombinedPnL =
+                  sanitizeDouble(realizedImntWithDivPnL) + sanitizeDouble(unrealizedPnL);
+              Map<MarketDataProto.AccountType, Double> typeDoubleMap =
+                  combinedDatePnLCumulativeMap.computeIfAbsent(date, k -> new HashMap<>());
+              typeDoubleMap.put(accountType, cumulativeCombinedPnL);
+            })));
   }
 
   private Map<String, Map<String, String>> getImntValuationPortfolioLevel(
       boolean includeDividendsForCurrentVal) {
     Map<String, Map<String, String>> imntValuationMap = new TreeMap<>();
-    marketData.forEach(
-        (imnt, accountTypeDataListMap) -> {
-          Map<String, String> valuationDataMap = new HashMap<>();
+    marketData.forEach((imnt, accountTypeDataListMap) -> {
+      Map<String, String> valuationDataMap = new HashMap<>();
 
-          List<Double> values = Lists.newArrayList(0.0, 0.0, 0.0, 0.0);
-          // 0 - book val, 1 - pnl, 2 - total div, 3 - qty
-          List<String> accountTypes = new ArrayList<>();
-          accountTypeDataListMap.forEach(
-              (accountType, dataList) -> {
-                accountTypes.add(accountType.name());
+      List<Double> values = Lists.newArrayList(0.0, 0.0, 0.0, 0.0);
+      // 0 - book val, 1 - pnl, 2 - total div, 3 - qty
+      List<String> accountTypes = new ArrayList<>();
+      accountTypeDataListMap.forEach((accountType, dataList) -> {
+        accountTypes.add(accountType.name());
 
-                DataNode node = dataList.getTail();
-                double bookVal = node.getAcb().getAcbPerUnit() * node.getRunningQuantity();
-                double pnl =
-                    unrealizedImntPnLMap
-                        .get(imnt)
-                        .get(accountType)
-                        .floorEntry(TODAY_DATE)
-                        .getValue();
-                double totalDiv =
-                    cumulativeImntDividendsMap.containsKey(imnt)
-                        ? cumulativeImntDividendsMap.get(imnt).getOrDefault(accountType, 0.0)
-                        : 0.0;
-                double qty = node.getRunningQuantity(); // from the tail
+        DataNode node = dataList.getTail();
+        double bookVal = node.getAcb().getAcbPerUnit() * node.getRunningQuantity();
+        double pnl =
+            unrealizedImntPnLMap.get(imnt).get(accountType).floorEntry(TODAY_DATE).getValue();
+        double totalDiv =
+            cumulativeImntDividendsMap.containsKey(imnt)
+                ? cumulativeImntDividendsMap.get(imnt).getOrDefault(accountType, 0.0)
+                : 0.0;
+        double qty = node.getRunningQuantity(); // from the tail
 
-                values.set(0, values.get(0) + bookVal);
-                values.set(
-                    1, values.get(1) + pnl + (includeDividendsForCurrentVal ? totalDiv : 0.0));
-                values.set(2, values.get(2) + totalDiv);
-                values.set(3, values.get(3) + qty);
-              });
-          double currentVal = values.get(0) + values.get(1);
-          Collections.sort(accountTypes);
-          String accountTypesInUse = StringUtils.join(accountTypes, ", ");
+        values.set(0, values.get(0) + bookVal);
+        values.set(1, values.get(1) + pnl + (includeDividendsForCurrentVal ? totalDiv : 0.0));
+        values.set(2, values.get(2) + totalDiv);
+        values.set(3, values.get(3) + qty);
+      });
+      double currentVal = values.get(0) + values.get(1);
+      Collections.sort(accountTypes);
+      String accountTypesInUse = StringUtils.join(accountTypes, ", ");
 
-          valuationDataMap.put(KEY_IMNT, imnt);
-          valuationDataMap.put(KEY_ACCOUNT_TYPES, accountTypesInUse);
-          valuationDataMap.put(KEY_SECTOR, imntSectorMap.getOrDefault(imnt, UNKNOWN_SECTOR));
-          valuationDataMap.put(
-              KEY_DIV_YIELD_PERCENT,
-              sanitizeAndFormat2Double(instrumentMetaDataService.getDividendYield(imnt)));
-          valuationDataMap.put(KEY_BOOK_VAL, sanitizeAndFormat2Double(values.get(0)));
-          valuationDataMap.put(KEY_PNL, sanitizeAndFormat2Double(values.get(1)));
-          valuationDataMap.put(KEY_TOTAL_DIV, sanitizeAndFormat2Double(values.get(2)));
-          valuationDataMap.put(KEY_CURRENT_VAL, sanitizeAndFormat2Double(currentVal));
-          valuationDataMap.put(KEY_QTY, sanitizeAndFormat2Double(values.get(3)));
+      valuationDataMap.put(KEY_IMNT, imnt);
+      valuationDataMap.put(KEY_ACCOUNT_TYPES, accountTypesInUse);
+      valuationDataMap.put(KEY_SECTOR, imntSectorMap.getOrDefault(imnt, UNKNOWN_SECTOR));
+      valuationDataMap.put(
+          KEY_DIV_YIELD_PERCENT,
+          sanitizeAndFormat2Double(instrumentMetaDataService.getDividendYield(imnt)));
+      valuationDataMap.put(KEY_BOOK_VAL, sanitizeAndFormat2Double(values.get(0)));
+      valuationDataMap.put(KEY_PNL, sanitizeAndFormat2Double(values.get(1)));
+      valuationDataMap.put(KEY_TOTAL_DIV, sanitizeAndFormat2Double(values.get(2)));
+      valuationDataMap.put(KEY_CURRENT_VAL, sanitizeAndFormat2Double(currentVal));
+      valuationDataMap.put(KEY_QTY, sanitizeAndFormat2Double(values.get(3)));
 
-          imntValuationMap.put(imnt, valuationDataMap);
-        });
+      imntValuationMap.put(imnt, valuationDataMap);
+    });
     return imntValuationMap;
   }
 
@@ -2248,21 +2190,18 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
     responsePortfolio
         .getInstrumentsList()
         .subList(1, responsePortfolio.getInstrumentsCount())
-        .forEach(
-            imnt ->
-                imntMap.putIfAbsent(
-                    imnt.getTicker().getSymbol(),
-                    MarketDataProto.Instrument.newBuilder().mergeFrom(imnt)));
+        .forEach(imnt ->
+            imntMap.putIfAbsent(
+                imnt.getTicker().getSymbol(),
+                MarketDataProto.Instrument.newBuilder().mergeFrom(imnt)));
     optimizerPortfolio
         .getInstrumentsList()
         .subList(1, optimizerPortfolio.getInstrumentsCount())
-        .forEach(
-            imnt -> {
-              if (!imntMap.containsKey(imnt.getTicker().getSymbol()))
-                log.warn(
-                    "Could not find imnt {} in optimizer response", imnt.getTicker().getSymbol());
-              else imntMap.get(imnt.getTicker().getSymbol()).mergeFrom(imnt);
-            });
+        .forEach(imnt -> {
+          if (!imntMap.containsKey(imnt.getTicker().getSymbol()))
+            log.warn("Could not find imnt {} in optimizer response", imnt.getTicker().getSymbol());
+          else imntMap.get(imnt.getTicker().getSymbol()).mergeFrom(imnt);
+        });
 
     return MarketDataProto.Portfolio.newBuilder()
         .addInstruments(baseStatImntBuilder.build())

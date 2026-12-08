@@ -7,6 +7,7 @@ import com.vv.personal.twm.artifactory.generated.bank.BankProto;
 import com.vv.personal.twm.artifactory.generated.data.DataPacketProto;
 import com.vv.personal.twm.artifactory.generated.deposit.FixedDepositProto;
 import com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDataProto;
+import com.vv.personal.twm.portfolio.constants.CurrencyConstants;
 import com.vv.personal.twm.portfolio.model.market.NetWorthBreakDownKey;
 import com.vv.personal.twm.portfolio.service.CentralDataPointService;
 import com.vv.personal.twm.portfolio.service.CompleteBankDataService;
@@ -50,12 +51,18 @@ public class CentralDataPointServiceImpl implements CentralDataPointService {
     double bankNetWorth = getLatestBankNetWorth(ccy).orElse(0.0);
     double otherWorth = getLatestOtherNetWorth(ccy).orElse(0.0);
     double netWorth = marketNetWorth + gicNetWorth + bankNetWorth + otherWorth;
+    double goldWorth = 0.0; // todo - switch to new type
+    double fxCadInr =
+        completeMarketDataService.fetchLatestPrice(CurrencyConstants.FX_CAD_INR).orElse(0.0);
+
     return ImmutableMap.<String, Double>builder()
         .put(NetWorthBreakDownKey.NET_WORTH.getKey(), netWorth)
         .put(NetWorthBreakDownKey.MARKET.getKey(), marketNetWorth)
         .put(NetWorthBreakDownKey.GIC.getKey(), gicNetWorth)
         .put(NetWorthBreakDownKey.BANK.getKey(), bankNetWorth)
         .put(NetWorthBreakDownKey.OTHER.getKey(), otherWorth)
+        .put(NetWorthBreakDownKey.GOLD.getKey(), goldWorth)
+        .put(NetWorthBreakDownKey.FX_CAD_INR.getKey(), fxCadInr)
         .build();
   }
 
@@ -119,12 +126,11 @@ public class CentralDataPointServiceImpl implements CentralDataPointService {
     TreeMap<Integer, Double> marketValuations = new TreeMap<>();
     TreeMap<Integer, Map<MarketDataProto.AccountType, Double>> combinedDatePnLCumulativeMap =
         completeMarketDataService.getCombinedDatePnLCumulativeMap();
-    combinedDatePnLCumulativeMap.forEach(
-        (date, accountValueMap) -> {
-          double value = 0.0;
-          for (Double accountValue : accountValueMap.values()) value += accountValue;
-          marketValuations.put(date, value);
-        });
+    combinedDatePnLCumulativeMap.forEach((date, accountValueMap) -> {
+      double value = 0.0;
+      for (Double accountValue : accountValueMap.values()) value += accountValue;
+      marketValuations.put(date, value);
+    });
     return marketValuations;
   }
 
@@ -135,12 +141,11 @@ public class CentralDataPointServiceImpl implements CentralDataPointService {
 
     Map<String, Map<MarketDataProto.AccountType, Double>> cumulativeImntAccountTypeDividendMap =
         completeMarketDataService.getCumulativeImntAccountTypeDividendMap();
-    cumulativeImntAccountTypeDividendMap.forEach(
-        (imnt, accountValueMap) -> {
-          if (accountValueMap != null && accountValueMap.get(accountType) != null) {
-            cumulativeImntDividendValuations.put(imnt, accountValueMap.get(accountType));
-          }
-        });
+    cumulativeImntAccountTypeDividendMap.forEach((imnt, accountValueMap) -> {
+      if (accountValueMap != null && accountValueMap.get(accountType) != null) {
+        cumulativeImntDividendValuations.put(imnt, accountValueMap.get(accountType));
+      }
+    });
     return cumulativeImntDividendValuations;
   }
 

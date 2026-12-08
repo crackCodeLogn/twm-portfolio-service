@@ -12,7 +12,9 @@ public enum NetWorthBreakDownKey {
   MARKET("market"),
   BANK("bank"),
   GIC("gic"),
-  OTHER("other");
+  OTHER("other"),
+  GOLD("gold"),
+  FX_CAD_INR("fx-cad-inr");
 
   private final String key;
 
