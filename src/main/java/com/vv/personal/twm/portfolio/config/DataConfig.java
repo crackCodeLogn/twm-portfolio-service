@@ -34,8 +34,10 @@ import com.vv.personal.twm.portfolio.service.impl.ReloadServiceImpl;
 import com.vv.personal.twm.portfolio.service.impl.TickerDataWarehouseServiceImpl;
 import com.vv.personal.twm.portfolio.warehouse.bank.BankAccountWarehouse;
 import com.vv.personal.twm.portfolio.warehouse.bank.BankFixedDepositsWarehouse;
+import com.vv.personal.twm.portfolio.warehouse.bank.BankWarehouse;
 import com.vv.personal.twm.portfolio.warehouse.bank.impl.BankAccountWarehouseImpl;
 import com.vv.personal.twm.portfolio.warehouse.bank.impl.BankFixedDepositsWarehouseImpl;
+import com.vv.personal.twm.portfolio.warehouse.bank.impl.BankWarehouseImpl;
 import com.vv.personal.twm.portfolio.warehouse.market.TickerDataWarehouse;
 import com.vv.personal.twm.portfolio.warehouse.market.impl.TickerDataWarehouseImpl;
 import lombok.RequiredArgsConstructor;
@@ -70,6 +72,11 @@ public class DataConfig {
   @Bean
   public BankAccountWarehouse bankAccountWarehouse() {
     return new BankAccountWarehouseImpl();
+  }
+
+  @Bean
+  public BankWarehouse bankWarehouse() {
+    return new BankWarehouseImpl();
   }
 
   @Bean
@@ -121,6 +128,7 @@ public class DataConfig {
   @Bean
   public CompleteBankDataService completeBankDataService() {
     return new CompleteBankDataServiceImpl(
+        bankWarehouse(),
         bankAccountWarehouse(),
         bankFixedDepositsWarehouse(),
         bankCrdbServiceFeign,

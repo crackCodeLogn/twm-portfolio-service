@@ -24,5 +24,7 @@ public interface BankAccountWarehouse {
       Set<BankProto.BankAccountType> includeFilters,
       boolean normalFilter);
 
+  Optional<BankProto.BankAccounts> getBankAccountsForCurrency(BankProto.CurrencyCode currencyCode);
+
   void clear();
 }

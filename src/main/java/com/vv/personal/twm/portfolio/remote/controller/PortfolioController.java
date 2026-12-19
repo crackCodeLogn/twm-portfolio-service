@@ -389,6 +389,14 @@ public class PortfolioController {
     return centralDataPointService.getSellPnl(accType);
   }
 
+  @GetMapping("/banking")
+  public DataPacketProto.DataPacket getBankingData(@RequestParam("ccy") String ccy) {
+    log.info("getBankingData invoked");
+    BankProto.CurrencyCode code = BankProto.CurrencyCode.valueOf(ccy);
+
+    return centralDataPointService.getBankingData(code);
+  }
+
   // METADATA
 
   @GetMapping("/market/metadata")
@@ -469,21 +477,19 @@ public class PortfolioController {
   @GetMapping("/manual/market/valuations/dividends")
   public void getManualCumulativeImntDividendValuations() {
     Arrays.stream(MarketDataProto.AccountType.values())
-        .forEach(
-            accountType -> {
-              log.info("\nProcessing dividends for {} account type", accountType);
-              Map<String, Double> cumulativeImntDividendValuations =
-                  centralDataPointService.getCumulativeImntDividendValuations(accountType);
-              List<Node> nodes = new ArrayList<>();
-              cumulativeImntDividendValuations.forEach(
-                  (imnt, val) -> {
-                    if (val != null) nodes.add(new Node(imnt, val));
-                  });
-              nodes.sort(Comparator.comparingDouble(Node::cumDiv).reversed());
-              nodes.forEach(System.out::println);
+        .forEach(accountType -> {
+          log.info("\nProcessing dividends for {} account type", accountType);
+          Map<String, Double> cumulativeImntDividendValuations =
+              centralDataPointService.getCumulativeImntDividendValuations(accountType);
+          List<Node> nodes = new ArrayList<>();
+          cumulativeImntDividendValuations.forEach((imnt, val) -> {
+            if (val != null) nodes.add(new Node(imnt, val));
+          });
+          nodes.sort(Comparator.comparingDouble(Node::cumDiv).reversed());
+          nodes.forEach(System.out::println);
 
-              log.info("Sum total: {}", nodes.stream().mapToDouble(Node::cumDiv).sum());
-            });
+          log.info("Sum total: {}", nodes.stream().mapToDouble(Node::cumDiv).sum());
+        });
   }
 
   private record Node(String imnt, double cumDiv) {}

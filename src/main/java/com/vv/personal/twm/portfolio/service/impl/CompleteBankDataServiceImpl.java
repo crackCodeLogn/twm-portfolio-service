@@ -1,5 +1,6 @@
 package com.vv.personal.twm.portfolio.service.impl;
 
+import static com.vv.personal.twm.portfolio.constants.CurrencyConstants.*;
 import static com.vv.personal.twm.portfolio.util.SanitizerUtil.sanitizeDouble;
 
 import com.google.common.collect.Sets;
@@ -14,6 +15,7 @@ import com.vv.personal.twm.portfolio.service.CompleteBankDataService;
 import com.vv.personal.twm.portfolio.service.ProgressTrackerService;
 import com.vv.personal.twm.portfolio.warehouse.bank.BankAccountWarehouse;
 import com.vv.personal.twm.portfolio.warehouse.bank.BankFixedDepositsWarehouse;
+import com.vv.personal.twm.portfolio.warehouse.bank.BankWarehouse;
 import java.time.LocalDate;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
@@ -21,6 +23,7 @@ import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.time.StopWatch;
+import org.apache.commons.lang3.tuple.Pair;
 import org.springframework.stereotype.Service;
 
 /**
@@ -33,41 +36,49 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class CompleteBankDataServiceImpl implements CompleteBankDataService {
   private static final String CLIENT_VIVEK = "vivek-v2";
+  private static final BankProto.CurrencyCode CURRENCY_CODE_CAD = BankProto.CurrencyCode.CAD;
 
+  private final BankWarehouse bankWarehouse;
   private final BankAccountWarehouse bankAccountWarehouse;
   private final BankFixedDepositsWarehouse bankFixedDepositsWarehouse;
   private final BankCrdbServiceFeign bankCrdbServiceFeign;
   private final CalcServiceFeign calcServiceFeign;
   private final DateLocalDateCache dateLocalDateCache;
   private final ProgressTrackerService progressTrackerService;
-
   private final Map<FixedDepositProto.AccountType, TreeMap<Integer, Double>>
       accountTypeDateAmountGicMap = new HashMap<>();
   private final TreeMap<Integer, Double> combinedDateAmountGicMap = new TreeMap<>();
   private final TreeMap<Integer, Double> cumulativeDateAmountGicMap = new TreeMap<>();
 
+  /** CAD only for now */
   @Override
   public void load() {
     log.info("Initiating complete bank data load");
     StopWatch stopWatch = StopWatch.createStarted();
+
+    // banks
     progressTrackerService.publishProgressTracker(CLIENT_VIVEK, ProgressTracker.LOADING_BANK);
+    BankProto.BankList cadBanks =
+        bankCrdbServiceFeign.getBanks(
+            BankProto.FilterBy.CCD.name(), BankProto.CountryCode.CA.name());
+    if (cadBanks != null) populateBanks(cadBanks);
 
-    // get CAD based bank accounts only, for now
-    FixedDepositProto.FilterBy filterByCcyField = FixedDepositProto.FilterBy.CCY;
-    BankProto.CurrencyCode currencyCodeCad = BankProto.CurrencyCode.CAD;
-
+    // banks accounts
     progressTrackerService.publishProgressTracker(
         CLIENT_VIVEK, ProgressTracker.LOADING_BANK_POPULATE_ACCOUNTS);
     BankProto.BankAccounts cadBankAccounts =
-        bankCrdbServiceFeign.getBankAccounts(filterByCcyField.name(), currencyCodeCad.name());
+        bankCrdbServiceFeign.getBankAccounts(
+            BankProto.FilterBy.CCY.name(), CURRENCY_CODE_CAD.name());
     if (cadBankAccounts != null) populateBankAccounts(cadBankAccounts);
 
+    // fixed deposits
     progressTrackerService.publishProgressTracker(
         CLIENT_VIVEK, ProgressTracker.LOADING_BANK_POPULATE_DEPOSITS);
     FixedDepositProto.FixedDepositList fixedDepositList =
-        bankCrdbServiceFeign.getFixedDeposits(filterByCcyField.name(), currencyCodeCad.name());
+        bankCrdbServiceFeign.getFixedDeposits(
+            FixedDepositProto.FilterBy.CCY.name(), CURRENCY_CODE_CAD.name());
     if (fixedDepositList != null) {
-      populateFixedDeposits(fixedDepositList, currencyCodeCad);
+      populateFixedDeposits(fixedDepositList, CURRENCY_CODE_CAD);
       progressTrackerService.publishProgressTracker(
           CLIENT_VIVEK, ProgressTracker.LOADING_BANK_DEPOSITS_MAP);
       calcGicMaps();
@@ -81,6 +92,7 @@ public class CompleteBankDataServiceImpl implements CompleteBankDataService {
   @Override
   public void clear() {
     log.warn("Initiating complete bank data clear");
+    bankWarehouse.clear();
     bankAccountWarehouse.clear();
     bankFixedDepositsWarehouse.clear();
 
@@ -111,6 +123,41 @@ public class CompleteBankDataServiceImpl implements CompleteBankDataService {
   }
 
   @Override
+  public Optional<Pair<BankProto.BankList, BankProto.BankAccounts>> getBankAndAccounts(
+      BankProto.CurrencyCode ccy) {
+    BankProto.CountryCode ccd = CCD_CCY_MAP.inverse().get(ccy);
+
+    Optional<BankProto.BankList> banks = bankWarehouse.getBanksForCountryCode(ccd);
+    Optional<BankProto.BankAccounts> bankAccounts =
+        bankAccountWarehouse.getBankAccountsForCurrency(ccy);
+
+    if (banks.isEmpty() || bankAccounts.isEmpty()) {
+      log.error("Either Banks OR Bank Accounts are empty");
+      return Optional.empty();
+    }
+
+    return Optional.of(Pair.of(banks.get(), bankAccounts.get()));
+
+    /*Map<String, BankProto.Bank> ifscBankMap =
+        banks.get().getBanksList().stream()
+            .collect(Collectors.toMap(BankProto.Bank::getIFSC, bank -> bank));
+
+    Map<BankProto.Bank, List<BankProto.BankAccount>> map = new HashMap<>();
+    banks.get().getBanksList().forEach(bank -> map.put(bank, new ArrayList<>()));
+
+    for (BankProto.BankAccount account : bankAccounts.get().getAccountsList()) {
+      BankProto.Bank bank = ifscBankMap.get(account.getBank().getIFSC());
+      map.get(bank).add(account);
+    }
+
+    return map.entrySet().stream()
+        .collect(
+            Collectors.toMap(
+                Map.Entry::getKey,
+                es -> BankProto.BankAccounts.newBuilder().addAllAccounts(es.getValue()).build()));*/
+  }
+
+  @Override
   public OptionalDouble getNetBankAccountBalanceForCurrency(BankProto.CurrencyCode currencyCode) {
     return bankAccountWarehouse.getNetBankAccountBalanceForCurrency(
         currencyCode,
@@ -127,6 +174,11 @@ public class CompleteBankDataServiceImpl implements CompleteBankDataService {
         currencyCode,
         Sets.newHashSet(BankProto.BankAccountType.CASH_R),
         true); // get all bank accounts with CASH_R type
+  }
+
+  // todo - write test
+  void populateBanks(BankProto.BankList cadBanks) {
+    cadBanks.getBanksList().forEach(bankWarehouse::addBank);
   }
 
   // todo - write test
@@ -156,34 +208,28 @@ public class CompleteBankDataServiceImpl implements CompleteBankDataService {
             .toList();
     Map<FixedDepositProto.AccountType, List<FixedDepositProto.FixedDeposit>> accountTypeFdListMap =
         new HashMap<>();
-    allFixedDeposits.forEach(
-        deposit -> {
-          accountTypeFdListMap.computeIfAbsent(deposit.getAccountType(), k -> new ArrayList<>());
-          accountTypeFdListMap.get(deposit.getAccountType()).add(deposit);
-        });
+    allFixedDeposits.forEach(deposit -> {
+      accountTypeFdListMap.computeIfAbsent(deposit.getAccountType(), k -> new ArrayList<>());
+      accountTypeFdListMap.get(deposit.getAccountType()).add(deposit);
+    });
 
     accountTypeDateAmountGicMap.clear();
-    accountTypeFdListMap.forEach(
-        (accountType, fixedDeposits) -> {
-          FixedDepositProto.FixedDepositList deposits =
-              FixedDepositProto.FixedDepositList.newBuilder()
-                  .addAllFixedDeposit(fixedDeposits)
-                  .build();
-          accountTypeDateAmountGicMap.computeIfAbsent(accountType, k -> new TreeMap<>());
+    accountTypeFdListMap.forEach((accountType, fixedDeposits) -> {
+      FixedDepositProto.FixedDepositList deposits =
+          FixedDepositProto.FixedDepositList.newBuilder().addAllFixedDeposit(fixedDeposits).build();
+      accountTypeDateAmountGicMap.computeIfAbsent(accountType, k -> new TreeMap<>());
 
-          // compute map of date and amount for the deposits
-          DataPacketProto.DataPacket dataPacket = calcServiceFeign.getFixedDepositAmounts(deposits);
-          accountTypeDateAmountGicMap.get(accountType).putAll(dataPacket.getIntDoubleMapMap());
-        });
+      // compute map of date and amount for the deposits
+      DataPacketProto.DataPacket dataPacket = calcServiceFeign.getFixedDepositAmounts(deposits);
+      accountTypeDateAmountGicMap.get(accountType).putAll(dataPacket.getIntDoubleMapMap());
+    });
 
     // fill combined map
     accountTypeDateAmountGicMap
         .values()
-        .forEach(
-            map ->
-                map.forEach(
-                    (date, amt) ->
-                        combinedDateAmountGicMap.compute(date, (k, v) -> sanitizeDouble(v) + amt)));
+        .forEach(map ->
+            map.forEach((date, amt) ->
+                combinedDateAmountGicMap.compute(date, (k, v) -> sanitizeDouble(v) + amt)));
 
     // cumulative compute ahead
     List<TreeMap<Integer, Double>> allGicDailyMapList = new ArrayList<>();
@@ -194,11 +240,10 @@ public class CompleteBankDataServiceImpl implements CompleteBankDataService {
       TreeMap<Integer, Double> gicDailyMap = new TreeMap<>();
       dataPacket
           .getIntDoubleMapMap()
-          .forEach(
-              (date, amount) -> {
-                gicDailyMap.put(date, amount);
-                if (!dateLocalDateCache.contains(date)) dateLocalDateCache.add(date);
-              });
+          .forEach((date, amount) -> {
+            gicDailyMap.put(date, amount);
+            if (!dateLocalDateCache.contains(date)) dateLocalDateCache.add(date);
+          });
       universalStartDate = Math.min(universalStartDate, gicDailyMap.firstKey());
       universalEndDate = Math.max(universalEndDate, gicDailyMap.lastKey());
 

@@ -2,8 +2,10 @@ package com.vv.personal.twm.portfolio.service;
 
 import com.vv.personal.twm.artifactory.generated.bank.BankProto;
 import com.vv.personal.twm.artifactory.generated.deposit.FixedDepositProto;
+import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.TreeMap;
+import org.apache.commons.lang3.tuple.Pair;
 
 /**
  * @author Vivek
@@ -21,5 +23,9 @@ public interface CompleteBankDataService {
 
   FixedDepositProto.FixedDepositList getGicExpiries(BankProto.CurrencyCode currency);
 
+  // todo - look into adding ccy as input
   TreeMap<Integer, Double> getCumulativeDateAmountGicMap();
+
+  Optional<Pair<BankProto.BankList, BankProto.BankAccounts>> getBankAndAccounts(
+      BankProto.CurrencyCode ccy);
 }

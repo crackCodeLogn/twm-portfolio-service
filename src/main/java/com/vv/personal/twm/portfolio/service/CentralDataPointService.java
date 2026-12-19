@@ -115,4 +115,6 @@ public interface CentralDataPointService {
   MarketDataProto.Portfolio getRegisteredAccountUsage(MarketDataProto.AccountType accType);
 
   void testInfo();
+
+  DataPacketProto.DataPacket getBankingData(BankProto.CurrencyCode ccy);
 }

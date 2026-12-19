@@ -23,4 +23,8 @@ public interface BankCrdbServiceFeign extends PingFeign {
   @GetMapping("/crdb/bank/bank-accounts?field={field}&value={value}")
   BankProto.BankAccounts getBankAccounts(
       @PathVariable("field") String field, @PathVariable("value") String value);
+
+  @GetMapping("/crdb/bank/banks?field={field}&value={value}")
+  BankProto.BankList getBanks(
+      @PathVariable("field") String field, @PathVariable("value") String value);
 }

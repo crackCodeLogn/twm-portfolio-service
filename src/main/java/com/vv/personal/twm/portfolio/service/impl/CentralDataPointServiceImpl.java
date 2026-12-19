@@ -23,6 +23,7 @@ import java.util.OptionalInt;
 import java.util.TreeMap;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.tuple.Pair;
 import org.springframework.stereotype.Service;
 
 /**
@@ -320,5 +321,20 @@ public class CentralDataPointServiceImpl implements CentralDataPointService {
   @Override
   public void testInfo() {
     completeMarketDataService.testInfo();
+  }
+
+  @Override
+  public DataPacketProto.DataPacket getBankingData(BankProto.CurrencyCode ccy) {
+    Optional<Pair<BankProto.BankList, BankProto.BankAccounts>> bankAndAccounts =
+        completeBankDataService.getBankAndAccounts(ccy);
+
+    if (bankAndAccounts.isEmpty()) return DataPacketProto.DataPacket.newBuilder().build();
+    BankProto.BankList banks = bankAndAccounts.get().getLeft();
+    BankProto.BankAccounts accounts = bankAndAccounts.get().getRight();
+
+    return DataPacketProto.DataPacket.newBuilder()
+        .addBytes(banks.toByteString())
+        .addBytes(accounts.toByteString())
+        .build();
   }
 }

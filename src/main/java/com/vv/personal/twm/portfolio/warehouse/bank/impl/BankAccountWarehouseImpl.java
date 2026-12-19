@@ -30,7 +30,7 @@ public class BankAccountWarehouseImpl implements BankAccountWarehouse {
     String id = bankAccount.getId();
     if (!bankAccountsMap.containsKey(id)) {
       bankAccountsMap.put(id, bankAccount);
-      ccyBankAccountIdsMap.computeIfAbsent(bankAccount.getCcy(), k -> new HashSet<>()).add(id);
+      ccyBankAccountIdsMap.computeIfAbsent(bankAccount.getCcy(), _ -> new HashSet<>()).add(id);
     } else { // upsert
       updateBankAccount(id, bankAccount);
     }
@@ -90,6 +90,16 @@ public class BankAccountWarehouseImpl implements BankAccountWarehouse {
       }
     }
     return OptionalDouble.of(sumTotal);
+  }
+
+  @Override
+  public Optional<BankProto.BankAccounts> getBankAccountsForCurrency(
+      BankProto.CurrencyCode currencyCode) {
+    List<BankProto.BankAccount> accounts =
+        ccyBankAccountIdsMap.get(currencyCode).stream().map(bankAccountsMap::get).toList();
+    if (accounts.isEmpty()) return Optional.empty();
+
+    return Optional.of(BankProto.BankAccounts.newBuilder().addAllAccounts(accounts).build());
   }
 
   @Override
