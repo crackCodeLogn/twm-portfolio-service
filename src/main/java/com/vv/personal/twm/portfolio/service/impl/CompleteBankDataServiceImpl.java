@@ -165,6 +165,9 @@ public class CompleteBankDataServiceImpl implements CompleteBankDataService {
 
     if (allBankAndAccounts.isEmpty()) return Optional.empty();
 
+    BankProto.Bank dummyEmergencyFundBank =
+        BankProto.Bank.newBuilder().setIFSC("EMERGENCY").build();
+
     List<BankProto.BankAccount> emergencyBankAccountAndVals =
         allBankAndAccounts.get().getRight().getAccountsList().stream()
             .filter(account ->
@@ -173,14 +176,13 @@ public class CompleteBankDataServiceImpl implements CompleteBankDataService {
                 BankProto.BankAccount.newBuilder()
                     .mergeFrom(account)
                     .setBalance(account.getBalance() - account.getMinBalance())
+                    .setBank(dummyEmergencyFundBank)
                     .build())
             .toList();
 
     return Optional.of(
         Pair.of(
-            BankProto.BankList.newBuilder()
-                .addBanks(BankProto.Bank.newBuilder().setName("Total").build())
-                .build(),
+            BankProto.BankList.newBuilder().addBanks(dummyEmergencyFundBank).build(),
             BankProto.BankAccounts.newBuilder()
                 .addAllAccounts(emergencyBankAccountAndVals)
                 .build()));
