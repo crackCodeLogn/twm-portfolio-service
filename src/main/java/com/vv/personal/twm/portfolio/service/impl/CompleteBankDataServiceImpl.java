@@ -123,7 +123,7 @@ public class CompleteBankDataServiceImpl implements CompleteBankDataService {
   }
 
   @Override
-  public Optional<Pair<BankProto.BankList, BankProto.BankAccounts>> getBankAndAccounts(
+  public Optional<Pair<BankProto.BankList, BankProto.BankAccounts>> getAllBankAndAccounts(
       BankProto.CurrencyCode ccy) {
     BankProto.CountryCode ccd = CCD_CCY_MAP.inverse().get(ccy);
 
@@ -155,6 +155,35 @@ public class CompleteBankDataServiceImpl implements CompleteBankDataService {
             Collectors.toMap(
                 Map.Entry::getKey,
                 es -> BankProto.BankAccounts.newBuilder().addAllAccounts(es.getValue()).build()));*/
+  }
+
+  @Override
+  public Optional<Pair<BankProto.BankList, BankProto.BankAccounts>> getEmergencyFund(
+      BankProto.CurrencyCode ccy) {
+    Optional<Pair<BankProto.BankList, BankProto.BankAccounts>> allBankAndAccounts =
+        getAllBankAndAccounts(ccy);
+
+    if (allBankAndAccounts.isEmpty()) return Optional.empty();
+
+    List<BankProto.BankAccount> emergencyBankAccountAndVals =
+        allBankAndAccounts.get().getRight().getAccountsList().stream()
+            .filter(account ->
+                account.getBankAccountTypesList().contains(BankProto.BankAccountType.EMER))
+            .map(account ->
+                BankProto.BankAccount.newBuilder()
+                    .mergeFrom(account)
+                    .setBalance(account.getBalance() - account.getMinBalance())
+                    .build())
+            .toList();
+
+    return Optional.of(
+        Pair.of(
+            BankProto.BankList.newBuilder()
+                .addBanks(BankProto.Bank.newBuilder().setName("Total").build())
+                .build(),
+            BankProto.BankAccounts.newBuilder()
+                .addAllAccounts(emergencyBankAccountAndVals)
+                .build()));
   }
 
   @Override

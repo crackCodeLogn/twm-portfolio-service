@@ -325,10 +325,18 @@ public class CentralDataPointServiceImpl implements CentralDataPointService {
 
   @Override
   public DataPacketProto.DataPacket getBankingData(BankProto.CurrencyCode ccy) {
-    Optional<Pair<BankProto.BankList, BankProto.BankAccounts>> bankAndAccounts =
-        completeBankDataService.getBankAndAccounts(ccy);
+    return generateDataPacketForBankAndAccounts(completeBankDataService.getAllBankAndAccounts(ccy));
+  }
 
+  @Override
+  public DataPacketProto.DataPacket getEmergencyFund(BankProto.CurrencyCode ccy) {
+    return generateDataPacketForBankAndAccounts(completeBankDataService.getEmergencyFund(ccy));
+  }
+
+  private DataPacketProto.DataPacket generateDataPacketForBankAndAccounts(
+      Optional<Pair<BankProto.BankList, BankProto.BankAccounts>> bankAndAccounts) {
     if (bankAndAccounts.isEmpty()) return DataPacketProto.DataPacket.newBuilder().build();
+
     BankProto.BankList banks = bankAndAccounts.get().getLeft();
     BankProto.BankAccounts accounts = bankAndAccounts.get().getRight();
 

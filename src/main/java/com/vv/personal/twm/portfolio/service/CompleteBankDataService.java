@@ -26,6 +26,9 @@ public interface CompleteBankDataService {
   // todo - look into adding ccy as input
   TreeMap<Integer, Double> getCumulativeDateAmountGicMap();
 
-  Optional<Pair<BankProto.BankList, BankProto.BankAccounts>> getBankAndAccounts(
+  Optional<Pair<BankProto.BankList, BankProto.BankAccounts>> getAllBankAndAccounts(
+      BankProto.CurrencyCode ccy);
+
+  Optional<Pair<BankProto.BankList, BankProto.BankAccounts>> getEmergencyFund(
       BankProto.CurrencyCode ccy);
 }

@@ -117,4 +117,6 @@ public interface CentralDataPointService {
   void testInfo();
 
   DataPacketProto.DataPacket getBankingData(BankProto.CurrencyCode ccy);
+
+  DataPacketProto.DataPacket getEmergencyFund(BankProto.CurrencyCode ccy);
 }

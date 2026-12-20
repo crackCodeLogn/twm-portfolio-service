@@ -397,6 +397,14 @@ public class PortfolioController {
     return centralDataPointService.getBankingData(code);
   }
 
+  @GetMapping("/banking/emergency")
+  public DataPacketProto.DataPacket getEmergencyFund(@RequestParam("ccy") String ccy) {
+    log.info("getEmergencyFund invoked");
+    BankProto.CurrencyCode code = BankProto.CurrencyCode.valueOf(ccy);
+
+    return centralDataPointService.getEmergencyFund(code);
+  }
+
   // METADATA
 
   @GetMapping("/market/metadata")
