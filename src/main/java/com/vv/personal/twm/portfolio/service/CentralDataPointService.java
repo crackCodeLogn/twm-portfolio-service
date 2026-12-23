@@ -119,4 +119,6 @@ public interface CentralDataPointService {
   DataPacketProto.DataPacket getBankingData(BankProto.CurrencyCode ccy);
 
   DataPacketProto.DataPacket getEmergencyFund(BankProto.CurrencyCode ccy);
+
+  MarketDataProto.SimpleImntValueData getActiveMarketInstruments();
 }

@@ -99,4 +99,6 @@ public interface CompleteMarketDataService {
   MarketDataProto.Portfolio getAllDividendsReceived();
 
   MarketDataProto.Portfolio getRegisteredAccountUsage(MarketDataProto.AccountType accType);
+
+  List<String> getActiveMarketInstruments();
 }

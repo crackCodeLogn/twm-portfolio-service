@@ -389,6 +389,13 @@ public class PortfolioController {
     return centralDataPointService.getSellPnl(accType);
   }
 
+  @GetMapping("/market/imnts/active")
+  public MarketDataProto.SimpleImntValueData getActiveMarketInstruments() {
+    log.info("getActiveMarketInstruments invoked");
+
+    return centralDataPointService.getActiveMarketInstruments();
+  }
+
   @GetMapping("/banking")
   public DataPacketProto.DataPacket getBankingData(@RequestParam("ccy") String ccy) {
     log.info("getBankingData invoked");

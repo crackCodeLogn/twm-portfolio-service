@@ -26,6 +26,8 @@ public interface TickerDataWarehouseService {
 
   Double getMarketData(String imnt, LocalDate date);
 
+  List<String> getImntsForDate(int date);
+
   boolean containsMarketData(String imnt, LocalDate date);
 
   List<Pair<LocalDate, LocalDate>> identifyMissingDbDates(

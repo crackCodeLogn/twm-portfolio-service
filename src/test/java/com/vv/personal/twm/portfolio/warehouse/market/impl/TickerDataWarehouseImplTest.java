@@ -52,6 +52,8 @@ class TickerDataWarehouseImplTest {
         TestConstants.DELTA_PRECISION);
 
     assertNull(tickerDataWarehouse.get(DateFormatUtil.getLocalDate(20241201), "CM.TO"));
+    // unknown date and ticker
+    assertNull(tickerDataWarehouse.get(DateFormatUtil.getLocalDate(20241201), "XYZ.TO"));
   }
 
   @Test

@@ -4,7 +4,8 @@ import static com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDat
 import static com.vv.personal.twm.portfolio.TestConstants.DELTA_PRECISION;
 import static com.vv.personal.twm.portfolio.TestConstants.DELTA_PRECISION2;
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.*;
 
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.Lists;
@@ -15,6 +16,7 @@ import com.vv.personal.twm.portfolio.cache.KeyInstrumentValueCache;
 import com.vv.personal.twm.portfolio.model.market.DataList;
 import com.vv.personal.twm.portfolio.model.market.DividendRecord;
 import com.vv.personal.twm.portfolio.model.market.SellRecord;
+import com.vv.personal.twm.portfolio.model.tracking.ProgressTracker;
 import com.vv.personal.twm.portfolio.remote.feign.CalcPythonEngine;
 import com.vv.personal.twm.portfolio.remote.feign.MarketDataCrdbServiceFeign;
 import com.vv.personal.twm.portfolio.remote.feign.MarketDataPythonEngineFeign;
@@ -66,6 +68,8 @@ class CompleteMarketDataServiceImplTest {
             progressTrackerService,
             computeMarketStatisticsService,
             marketDataCrdbServiceFeign);
+    clearInvocations(progressTrackerService);
+    clearInvocations(tickerDataWarehouseService);
   }
 
   @Test
@@ -914,6 +918,40 @@ class CompleteMarketDataServiceImplTest {
     // known, because profit was too much, crashing the ACB => 120 > 50.1
     assertEquals(25.05, record.currentAcb().getTotalAcb(), DELTA_PRECISION);
     assertEquals(5.01, record.currentAcb().getAcbPerUnit(), DELTA_PRECISION);
+  }
+
+  /* Result of tickerDataWarehouseService.getImntsForDate() is not of consequence here, progress is */
+  @Test
+  void getActiveMarketImnts_AlreadyReady() {
+    when(progressTrackerService.getProgressTracker(anyString())).thenReturn(ProgressTracker.READY);
+
+    completeMarketDataService.getActiveMarketInstruments();
+    verify(progressTrackerService, times(1)).getProgressTracker(anyString());
+    verify(tickerDataWarehouseService, times(1)).getImntsForDate(anyInt());
+  }
+
+  @Test
+  void getActiveMarketImnts_EventuallyReady() {
+    when(progressTrackerService.getProgressTracker(anyString()))
+        .thenReturn(
+            ProgressTracker.LOADING,
+            ProgressTracker.LOADING_BANK,
+            ProgressTracker.LOADING_MARKET,
+            ProgressTracker.READY);
+
+    completeMarketDataService.getActiveMarketInstruments();
+    verify(progressTrackerService, times(4)).getProgressTracker(anyString());
+    verify(tickerDataWarehouseService, times(1)).getImntsForDate(anyInt());
+  }
+
+  @Test
+  void getActiveMarketImnts_NotReady() {
+    when(progressTrackerService.getProgressTracker(anyString()))
+        .thenReturn(ProgressTracker.LOADING);
+
+    completeMarketDataService.getActiveMarketInstruments();
+    verify(progressTrackerService, times(11)).getProgressTracker(anyString());
+    verify(tickerDataWarehouseService, times(0)).getImntsForDate(anyInt());
   }
 
   private List<MarketDataProto.Instrument> generateTestInstruments() {

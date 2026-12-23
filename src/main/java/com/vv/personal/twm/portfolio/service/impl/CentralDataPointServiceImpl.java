@@ -333,6 +333,13 @@ public class CentralDataPointServiceImpl implements CentralDataPointService {
     return generateDataPacketForBankAndAccounts(completeBankDataService.getEmergencyFund(ccy));
   }
 
+  @Override
+  public MarketDataProto.SimpleImntValueData getActiveMarketInstruments() {
+    return MarketDataProto.SimpleImntValueData.newBuilder()
+        .addAllImnts(completeMarketDataService.getActiveMarketInstruments())
+        .build();
+  }
+
   private DataPacketProto.DataPacket generateDataPacketForBankAndAccounts(
       Optional<Pair<BankProto.BankList, BankProto.BankAccounts>> bankAndAccounts) {
     if (bankAndAccounts.isEmpty()) return DataPacketProto.DataPacket.newBuilder().build();

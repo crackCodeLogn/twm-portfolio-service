@@ -1,8 +1,11 @@
 package com.vv.personal.twm.portfolio.service.impl;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.when;
 
 import com.google.common.collect.Lists;
+import com.google.common.collect.Sets;
 import com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDataProto;
 import com.vv.personal.twm.portfolio.config.TickerDataWarehouseConfig;
 import com.vv.personal.twm.portfolio.model.market.OutdatedSymbol;
@@ -14,6 +17,7 @@ import com.vv.personal.twm.portfolio.warehouse.market.TickerDataWarehouse;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.TreeSet;
 import org.apache.commons.lang3.tuple.Pair;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -415,6 +419,44 @@ class TickerDataWarehouseServiceImplTest {
         tickerDataWarehouseServiceImpl.locateIndexInMarketDates(
             LocalDate.of(2025, 12, 28), marketDates, false);
     assertFalse(targetIndex.isPresent());
+  }
+
+  @Test
+  void getImntsForDate_WarehouseHasNoImnts() {
+    when(tickerDataWarehouse.getInstruments()).thenReturn(new TreeSet<>());
+
+    List<String> activeImnts = tickerDataWarehouseServiceImpl.getImntsForDate(20261220);
+    assertThat(activeImnts).isEmpty();
+  }
+
+  @Test
+  void getImntsForDate_ImntsButNotAllForDate() {
+    TreeSet<String> imnts = Sets.newTreeSet(List.of("CM.TO", "BNS.TO", "VFV.TO"));
+    when(tickerDataWarehouse.getInstruments()).thenReturn(imnts);
+    when(tickerDataWarehouse.get(LocalDate.of(2026, 12, 20), "CM.TO")).thenReturn(151.0);
+    when(tickerDataWarehouse.get(LocalDate.of(2026, 12, 20), "BNS.TO")).thenReturn(120.0);
+    when(tickerDataWarehouse.get(LocalDate.of(2026, 12, 20), "VFV.TO")).thenReturn(null);
+
+    List<String> activeImnts = tickerDataWarehouseServiceImpl.getImntsForDate(20261220);
+    assertThat(activeImnts.size()).isEqualTo(2);
+    assertThat(activeImnts).contains("CM.TO");
+    assertThat(activeImnts).contains("BNS.TO");
+    assertThat(activeImnts).doesNotContain("VFV.TO");
+  }
+
+  @Test
+  void getImntsForDate_ImntsAllForDate() {
+    TreeSet<String> imnts = Sets.newTreeSet(List.of("CM.TO", "BNS.TO", "VFV.TO"));
+    when(tickerDataWarehouse.getInstruments()).thenReturn(imnts);
+    when(tickerDataWarehouse.get(LocalDate.of(2026, 12, 20), "CM.TO")).thenReturn(151.0);
+    when(tickerDataWarehouse.get(LocalDate.of(2026, 12, 20), "BNS.TO")).thenReturn(120.0);
+    when(tickerDataWarehouse.get(LocalDate.of(2026, 12, 20), "VFV.TO")).thenReturn(180.5);
+
+    List<String> activeImnts = tickerDataWarehouseServiceImpl.getImntsForDate(20261220);
+    assertThat(activeImnts.size()).isEqualTo(3);
+    assertThat(activeImnts).contains("CM.TO");
+    assertThat(activeImnts).contains("BNS.TO");
+    assertThat(activeImnts).contains("VFV.TO");
   }
 
   private Pair<LocalDate, LocalDate> generateLocalDatePair(int d1, int d2) {

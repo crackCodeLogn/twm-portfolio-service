@@ -1392,6 +1392,30 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
   }
 
   @Override
+  public List<String> getActiveMarketInstruments() {
+    int counter = 10;
+    ProgressTracker progressTracker;
+
+    do {
+      progressTracker = progressTrackerService.getProgressTracker(CLIENT_VIVEK);
+      if (progressTracker == ProgressTracker.READY) break;
+
+      try {
+        log.info("Waiting for status [{}] to turn ready", progressTracker);
+        Thread.sleep(1000);
+      } catch (InterruptedException _) {
+      }
+    } while (counter-- > 0);
+
+    if (counter <= 0) {
+      log.warn("Status didn't turn ready, cannot provide active market instruments");
+      return List.of();
+    }
+
+    return tickerDataWarehouseService.getImntsForDate(getBenchMarkCurrentDate());
+  }
+
+  @Override
   public Optional<Double> fetchLatestPrice(String imnt, int tDate) {
     int days = 11;
     LocalDate tLocalDate = DateFormatUtil.getLocalDate(tDate);

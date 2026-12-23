@@ -68,79 +68,74 @@ public class TickerDataWarehouseServiceImpl implements TickerDataWarehouseServic
     List<Callable<Void>> tasks = Lists.newArrayList();
     StopWatch stopWatch = StopWatch.createStarted();
     for (String instrument : instruments) {
-      tasks.add(
-          () -> {
-            log.info("Loading analysis data for {}", instrument);
-            if (isReloadInProgress) {
-              LocalDate now = LocalDate.now();
-              int currentDateForMarketDataRemoval = DateFormatUtil.getDate(now);
+      tasks.add(() -> {
+        log.info("Loading analysis data for {}", instrument);
+        if (isReloadInProgress) {
+          LocalDate now = LocalDate.now();
+          int currentDateForMarketDataRemoval = DateFormatUtil.getDate(now);
+          log.info(
+              "Forcing removal of market data for {} x {}",
+              instrument,
+              currentDateForMarketDataRemoval);
+
+          marketDataCrdbServiceFeign.deleteMarketData(instrument, currentDateForMarketDataRemoval);
+          tickerDataWarehouse.delete(now, instrument);
+        }
+
+        MarketDataProto.Ticker tickerDataFromDb =
+            marketDataCrdbServiceFeign.getMarketDataByTicker(instrument);
+        fillAnalysisWarehouse(tickerDataFromDb);
+
+        List<Pair<LocalDate, LocalDate>> missingDbDataDates =
+            identifyMissingDbDates(tickerDataFromDb, marketDates);
+        missingDbDataDates.forEach(inputDates -> {
+          List<Pair<LocalDate, LocalDate>> dateList = new ArrayList<>();
+          if (outdatedSymbols.contains(instrument)) {
+            dateList =
+                identifyMissingDatesDueToOutdated(
+                    outdatedSymbols, instrument, inputDates, marketDates);
+
+            if (dateList.isEmpty()) {
               log.info(
-                  "Forcing removal of market data for {} x {}",
+                  "Skipping outdated symbol {} from {} to {}",
                   instrument,
-                  currentDateForMarketDataRemoval);
-
-              marketDataCrdbServiceFeign.deleteMarketData(
-                  instrument, currentDateForMarketDataRemoval);
-              tickerDataWarehouse.delete(now, instrument);
+                  inputDates.getLeft(),
+                  inputDates.getRight());
             }
+          } else { // imnt not in outdated list
+            dateList.add(inputDates);
+          }
+          for (Pair<LocalDate, LocalDate> dates : dateList) {
+            log.info(
+                "Downloading missing data for {} from {} -> {}",
+                instrument,
+                dates.getLeft(),
+                dates.getRight());
+            MarketDataProto.Ticker missingTickerDataRange =
+                marketDataPythonEngineFeign.getTickerDataWithoutCountryCode(
+                    instrument, dates.getLeft().toString(), dates.getRight().toString());
 
-            MarketDataProto.Ticker tickerDataFromDb =
-                marketDataCrdbServiceFeign.getMarketDataByTicker(instrument);
-            fillAnalysisWarehouse(tickerDataFromDb);
-
-            List<Pair<LocalDate, LocalDate>> missingDbDataDates =
-                identifyMissingDbDates(tickerDataFromDb, marketDates);
-            missingDbDataDates.forEach(
-                inputDates -> {
-                  List<Pair<LocalDate, LocalDate>> dateList = new ArrayList<>();
-                  if (outdatedSymbols.contains(instrument)) {
-                    dateList =
-                        identifyMissingDatesDueToOutdated(
-                            outdatedSymbols, instrument, inputDates, marketDates);
-
-                    if (dateList.isEmpty()) {
-                      log.info(
-                          "Skipping outdated symbol {} from {} to {}",
-                          instrument,
-                          inputDates.getLeft(),
-                          inputDates.getRight());
-                    }
-                  } else { // imnt not in outdated list
-                    dateList.add(inputDates);
-                  }
-                  for (Pair<LocalDate, LocalDate> dates : dateList) {
-                    log.info(
-                        "Downloading missing data for {} from {} -> {}",
-                        instrument,
-                        dates.getLeft(),
-                        dates.getRight());
-                    MarketDataProto.Ticker missingTickerDataRange =
-                        marketDataPythonEngineFeign.getTickerDataWithoutCountryCode(
-                            instrument, dates.getLeft().toString(), dates.getRight().toString());
-
-                    if (missingTickerDataRange == null
-                        || missingTickerDataRange.getDataCount() == 0) {
-                      log.warn(
-                          "No data found for {} from {} -> {}",
-                          instrument,
-                          dates.getLeft(),
-                          dates.getRight());
-                    } else {
-                      fillAnalysisWarehouse(missingTickerDataRange);
-                      log.info(
-                          "Adding market data to db for {} from {} -> {}",
-                          instrument,
-                          missingTickerDataRange.getData(0).getDate(),
-                          missingTickerDataRange
-                              .getData(missingTickerDataRange.getDataCount() - 1)
-                              .getDate());
-                      marketDataCrdbServiceFeign.addMarketDataForSingleTicker(
-                          missingTickerDataRange);
-                    }
-                  }
-                });
-            return null;
-          });
+            if (missingTickerDataRange == null || missingTickerDataRange.getDataCount() == 0) {
+              log.warn(
+                  "No data found for {} from {} -> {}",
+                  instrument,
+                  dates.getLeft(),
+                  dates.getRight());
+            } else {
+              fillAnalysisWarehouse(missingTickerDataRange);
+              log.info(
+                  "Adding market data to db for {} from {} -> {}",
+                  instrument,
+                  missingTickerDataRange.getData(0).getDate(),
+                  missingTickerDataRange
+                      .getData(missingTickerDataRange.getDataCount() - 1)
+                      .getDate());
+              marketDataCrdbServiceFeign.addMarketDataForSingleTicker(missingTickerDataRange);
+            }
+          }
+        });
+        return null;
+      });
     }
     try {
       int executorThreads =
@@ -162,24 +157,23 @@ public class TickerDataWarehouseServiceImpl implements TickerDataWarehouseServic
   @Override
   public void loadAnalysisDataForInstrumentsViaDbOnly(
       Set<String> instruments, boolean isReloadInProgress) {
-    instruments.forEach(
-        instrument -> {
-          log.info("Loading direct db analysis data for {}", instrument);
-          if (isReloadInProgress) {
-            LocalDate now = LocalDate.now();
-            int currentDateForMarketDataRemoval = DateFormatUtil.getDate(now);
-            log.info(
-                "Forcing removal of direct db read market data for {} x {}",
-                instrument,
-                currentDateForMarketDataRemoval);
-            tickerDataWarehouse.delete(now, instrument);
-            // not removing data from db because these imnts are manually updated in db
-          }
+    instruments.forEach(instrument -> {
+      log.info("Loading direct db analysis data for {}", instrument);
+      if (isReloadInProgress) {
+        LocalDate now = LocalDate.now();
+        int currentDateForMarketDataRemoval = DateFormatUtil.getDate(now);
+        log.info(
+            "Forcing removal of direct db read market data for {} x {}",
+            instrument,
+            currentDateForMarketDataRemoval);
+        tickerDataWarehouse.delete(now, instrument);
+        // not removing data from db because these imnts are manually updated in db
+      }
 
-          MarketDataProto.Ticker tickerDataFromDb =
-              marketDataCrdbServiceFeign.getMarketDataByTicker(instrument);
-          fillAnalysisWarehouse(tickerDataFromDb);
-        });
+      MarketDataProto.Ticker tickerDataFromDb =
+          marketDataCrdbServiceFeign.getMarketDataByTicker(instrument);
+      fillAnalysisWarehouse(tickerDataFromDb);
+    });
   }
 
   @Override
@@ -317,6 +311,18 @@ public class TickerDataWarehouseServiceImpl implements TickerDataWarehouseServic
   }
 
   @Override
+  public List<String> getImntsForDate(int date) {
+    LocalDate localDate = DateFormatUtil.getLocalDate(date);
+
+    List<String> imnts = new ArrayList<>();
+    for (String imnt : tickerDataWarehouse.getInstruments()) {
+      Double value = tickerDataWarehouse.get(localDate, imnt);
+      if (value != null) imnts.add(imnt);
+    }
+    return imnts;
+  }
+
+  @Override
   public boolean containsMarketData(String imnt, LocalDate date) {
     return tickerDataWarehouse.contains(date, imnt);
   }
@@ -386,11 +392,10 @@ public class TickerDataWarehouseServiceImpl implements TickerDataWarehouseServic
     String ticker = tickerData.getSymbol();
     tickerData
         .getDataList()
-        .forEach(
-            value -> {
-              LocalDate date = DateFormatUtil.getLocalDate(value.getDate());
-              tickerDataWarehouse.put(date, ticker, value.getPrice());
-            });
+        .forEach(value -> {
+          LocalDate date = DateFormatUtil.getLocalDate(value.getDate());
+          tickerDataWarehouse.put(date, ticker, value.getPrice());
+        });
   }
 
   private void populateMarketDates(MarketDataProto.Ticker benchmarkTickerData) {

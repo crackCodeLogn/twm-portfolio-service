@@ -9,13 +9,11 @@ import java.util.List;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 import lombok.Getter;
-import lombok.extern.slf4j.Slf4j;
 
 /**
  * @author Vivek
  * @since 2023-11-24
  */
-@Slf4j
 @Getter
 public class TickerDataWarehouseImpl implements TickerDataWarehouse {
 
@@ -53,10 +51,9 @@ public class TickerDataWarehouseImpl implements TickerDataWarehouse {
   @Override
   public List<LocalDate> getDates() {
     return adjustedClosePriceTableForAnalysis.rowKeySet().stream()
-        .filter(
-            localDate ->
-                adjustedClosePriceTableForAnalysis.contains(
-                    localDate, tickerDataWarehouseConfig.getBenchmarkTicker()))
+        .filter(localDate ->
+            adjustedClosePriceTableForAnalysis.contains(
+                localDate, tickerDataWarehouseConfig.getBenchmarkTicker()))
         .sorted()
         .collect(Collectors.toList());
   }
