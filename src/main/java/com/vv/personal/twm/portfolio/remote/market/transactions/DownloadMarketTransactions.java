@@ -27,7 +27,7 @@ public class DownloadMarketTransactions {
           .build();
 
   private static final Map<String, String> customTickerSymbolMap =
-      ImmutableMap.<String, String>builder()
+      ImmutableMap.builder()
           .put("BEP.UN", "BEP-UN")
           .put("BIP.UN", "BIP-UN")
           .put("CAR.UN", "CAR-UN")
@@ -56,7 +56,8 @@ public class DownloadMarketTransactions {
     }
 
     String link = lines.get(0).strip();
-    String downloadLocation = CsvDownloaderUtil.downloadCsv(link);
+    String downloadLocation =
+        CsvDownloaderUtil.downloadCsv(link, "transactions-" + direction.name());
     if (StringUtils.isEmpty(downloadLocation)) {
       log.error("Empty / Missing download location {}", link);
       return portfolio.build();
@@ -82,7 +83,8 @@ public class DownloadMarketTransactions {
     }
 
     String link = lines.get(0).strip();
-    String downloadLocation = CsvDownloaderUtil.downloadCsv(link);
+    String downloadLocation =
+        CsvDownloaderUtil.downloadCsv(link, "dividends-" + accountType.name());
     if (StringUtils.isEmpty(downloadLocation)) {
       log.error("Empty / Missing download location {}", link);
       return portfolio.build();
@@ -108,7 +110,8 @@ public class DownloadMarketTransactions {
     }
 
     String link = lines.get(0).strip();
-    String downloadLocation = CsvDownloaderUtil.downloadCsv(link);
+    String downloadLocation =
+        CsvDownloaderUtil.downloadCsv(link, "contributions-" + accountType.name());
     if (StringUtils.isEmpty(downloadLocation)) {
       log.error("Empty / Missing download location {}", link);
       return portfolio.build();
@@ -384,7 +387,7 @@ public class DownloadMarketTransactions {
     return MarketDataProto.InstrumentType.EQUITY; // improve later if more types come in
   }
 
-  public static void main(String[] args) {
+  static void main(String[] args) {
     MarketDataProto.Portfolio portfolio;
     portfolio = downloadMarketTransactions("/var/mkt-data-b.txt", MarketDataProto.Direction.BUY);
     System.out.println(portfolio);

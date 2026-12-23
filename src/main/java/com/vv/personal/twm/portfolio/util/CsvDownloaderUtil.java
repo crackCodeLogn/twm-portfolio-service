@@ -16,13 +16,16 @@ import org.apache.commons.io.FileUtils;
 public final class CsvDownloaderUtil {
   private CsvDownloaderUtil() {}
 
-  public static String downloadCsv(String csvUrlLocation) {
+  public static String downloadCsv(String csvUrlLocation, String fileDetail) {
     return downloadCsv(
-        csvUrlLocation, "/tmp", String.valueOf(Math.abs(Objects.hash(csvUrlLocation))));
+        csvUrlLocation, "/tmp", String.valueOf(Math.abs(Objects.hash(csvUrlLocation))), fileDetail);
   }
 
   public static String downloadCsv(
-      String csvUrlLocation, String destinationFolder, String destinationFileName) {
+      String csvUrlLocation,
+      String destinationFolder,
+      String destinationFileName,
+      String fileDetail) {
     URL url;
 
     try {
@@ -33,9 +36,9 @@ public final class CsvDownloaderUtil {
 
     File file = new File(String.format("%s/%s.csv", destinationFolder, destinationFileName));
     try {
-      log.info("Downloading csv from {}", csvUrlLocation);
+      log.info("Downloading csv from {} for {}", csvUrlLocation, fileDetail);
       FileUtils.copyURLToFile(url, file);
-      log.info("Download completed and stored at {}", file.getAbsolutePath());
+      log.info("Download completed and stored at {} for {}", file.getAbsolutePath(), fileDetail);
       return file.getAbsolutePath();
     } catch (IOException e) {
       log.error(e.getMessage());

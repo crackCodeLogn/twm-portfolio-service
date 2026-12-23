@@ -26,7 +26,8 @@ public class OutdatedSymbols {
   public boolean load(String outdatedSymbolsFileLocation) {
     String outdatedSymbolCsvLocation =
         TextReaderUtil.readTextLines(outdatedSymbolsFileLocation).get(0);
-    String downloadedLocation = CsvDownloaderUtil.downloadCsv(outdatedSymbolCsvLocation);
+    String downloadedLocation =
+        CsvDownloaderUtil.downloadCsv(outdatedSymbolCsvLocation, "outdated-symbols");
     return loadFromFile(downloadedLocation);
   }
 
@@ -78,15 +79,14 @@ public class OutdatedSymbols {
   public List<MarketDataProto.Instrument> getDelistedSymbols() {
     return outdatedSymbols.keySet().stream()
         .filter(this::isDelisted)
-        .map(
-            symbol ->
-                MarketDataProto.Instrument.newBuilder()
-                    .setTicker(
-                        MarketDataProto.Ticker.newBuilder()
-                            .setSymbol(String.format(symbol))
-                            .setName(String.format("[D] %s", symbol))
-                            .build())
-                    .build())
+        .map(symbol ->
+            MarketDataProto.Instrument.newBuilder()
+                .setTicker(
+                    MarketDataProto.Ticker.newBuilder()
+                        .setSymbol(String.format(symbol))
+                        .setName(String.format("[D] %s", symbol))
+                        .build())
+                .build())
         .toList();
   }
 

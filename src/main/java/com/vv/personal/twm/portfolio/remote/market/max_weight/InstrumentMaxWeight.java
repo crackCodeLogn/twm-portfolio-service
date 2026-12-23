@@ -29,7 +29,8 @@ public class InstrumentMaxWeight {
     log.info("Loading imnt max weight information");
     String imntMaxWeightCsvLocation =
         TextReaderUtil.readTextLines(imntMaxWeightFileLocation).get(0);
-    String downloadedLocation = CsvDownloaderUtil.downloadCsv(imntMaxWeightCsvLocation);
+    String downloadedLocation =
+        CsvDownloaderUtil.downloadCsv(imntMaxWeightCsvLocation, "imnt-max-wt");
     return loadFromFile(downloadedLocation);
   }
 
