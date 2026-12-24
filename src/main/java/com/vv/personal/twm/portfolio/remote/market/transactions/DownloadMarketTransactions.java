@@ -4,7 +4,9 @@ import static com.vv.personal.twm.portfolio.util.SanitizerUtil.*;
 
 import com.google.common.collect.ImmutableMap;
 import com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDataProto;
+import com.vv.personal.twm.portfolio.util.CountryUtil;
 import com.vv.personal.twm.portfolio.util.CsvDownloaderUtil;
+import com.vv.personal.twm.portfolio.util.CurrencyUtil;
 import com.vv.personal.twm.portfolio.util.DateFormatUtil;
 import com.vv.personal.twm.portfolio.util.TextReaderUtil;
 import java.util.List;
@@ -19,15 +21,8 @@ import org.apache.commons.lang3.StringUtils;
 @Slf4j
 public class DownloadMarketTransactions {
 
-  private static final Map<String, String> countryCodeMap =
-      ImmutableMap.<String, String>builder()
-          .put("CA", "TO")
-          .put("US", "")
-          .put("IN", "NS") // nifty-50
-          .build();
-
   private static final Map<String, String> customTickerSymbolMap =
-      ImmutableMap.builder()
+      ImmutableMap.<String, String>builder()
           .put("BEP.UN", "BEP-UN")
           .put("BIP.UN", "BIP-UN")
           .put("CAR.UN", "CAR-UN")
@@ -154,7 +149,8 @@ public class DownloadMarketTransactions {
       String accountNumber = parts.get(10);
       String transactionType = parts.get(11).toLowerCase();
       String imntName = parts.get(12);
-      String countryCode = parts.get(13);
+
+      MarketDataProto.Country countryCode = MarketDataProto.Country.valueOf(parts.get(13));
       String symbol = getSymbol(imntCode, countryCode);
 
       MarketDataProto.Value value =
@@ -173,13 +169,15 @@ public class DownloadMarketTransactions {
               .setQty(qty)
               .setAccountType(accountType)
               .setDirection(direction)
+              .setCcy(CurrencyUtil.getMktCcyForCountry(countryCode))
+              .setIssueCountry(countryCode) // skipping origin country for now
               .putMetaData("pricePerShare", String.valueOf(pricerPerShare))
               .putMetaData("settlementDate", String.valueOf(settlementDate))
               .putMetaData("orderId", orderId)
               .putMetaData("cusip", cusip)
               .putMetaData("accountNumber", accountNumber)
               .putMetaData("transactionType", transactionType)
-              .putMetaData("countryCode", countryCode)
+              .putMetaData("countryCode", countryCode.name())
               .build();
       portfolio.addInstruments(instrument);
     }
@@ -218,7 +216,9 @@ public class DownloadMarketTransactions {
       if (!"div".equals(type)) continue;
       if (isManufactured) purposeTicker = purposeTicker.substring(0, purposeTicker.length() - 2);
 
-      String symbol = getSymbol(purposeTicker, "CA"); // nr is strictly canadian at this point
+      String symbol =
+          getSymbol(
+              purposeTicker, MarketDataProto.Country.CA); // nr is strictly canadian at this point
       int divDate = DateFormatUtil.getDate(date);
 
       MarketDataProto.Instrument instrument =
@@ -246,7 +246,9 @@ public class DownloadMarketTransactions {
       if (!"div".equals(type)) continue;
       if (isManufactured) purposeTicker = purposeTicker.substring(0, purposeTicker.length() - 2);
 
-      String symbol = getSymbol(purposeTicker, "CA"); // nr is strictly canadian at this point
+      String symbol =
+          getSymbol(
+              purposeTicker, MarketDataProto.Country.CA); // nr is strictly canadian at this point
       int divDate = DateFormatUtil.getDate(date);
 
       MarketDataProto.Instrument instrument =
@@ -274,7 +276,9 @@ public class DownloadMarketTransactions {
       if (!"div".equals(type)) continue;
       if (isManufactured) purposeTicker = purposeTicker.substring(0, purposeTicker.length() - 2);
 
-      String symbol = getSymbol(purposeTicker, "CA"); // nr is strictly canadian at this point
+      String symbol =
+          getSymbol(
+              purposeTicker, MarketDataProto.Country.CA); // nr is strictly canadian at this point
       int divDate = DateFormatUtil.getDate(date);
 
       MarketDataProto.Instrument instrument =
@@ -367,7 +371,7 @@ public class DownloadMarketTransactions {
     return String.format("DIVIDEND_%d-%s-%d-%s", date, accountType, isManufactured ? 1 : 0, symbol);
   }
 
-  private static String getSymbol(String imntCode, String countryCode) {
+  private static String getSymbol(String imntCode, MarketDataProto.Country country) {
     imntCode = imntCode.strip();
     // custom ticker symbol mapping
     if (customTickerSymbolMap.containsKey(imntCode)) {
@@ -377,8 +381,8 @@ public class DownloadMarketTransactions {
     String tickerExtension =
         stkExchangeMap.containsKey(imntCode)
             ? stkExchangeMap.get(imntCode)
-            : countryCodeMap.getOrDefault(countryCode, "");
-    return String.format("%s.%s", imntCode, tickerExtension);
+            : CountryUtil.getExtension(country);
+    return tickerExtension.isEmpty() ? imntCode : String.format("%s.%s", imntCode, tickerExtension);
   }
 
   private static MarketDataProto.InstrumentType determineImntType(String sector) {

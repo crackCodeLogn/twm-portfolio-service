@@ -63,6 +63,13 @@ public class TickerDataWarehouseServiceImpl implements TickerDataWarehouseServic
   }
 
   @Override
+  public void loadFx(List<String> frontLoadFx) {
+    for (String fx : frontLoadFx) {
+      loadAnalysisDataForInstruments(Sets.newHashSet(fx), false);
+    }
+  }
+
+  @Override
   public void loadAnalysisDataForInstruments(Set<String> instruments, boolean isReloadInProgress) {
     // starting gradual parallelize, accounting for pressure on py flask
     List<Callable<Void>> tasks = Lists.newArrayList();

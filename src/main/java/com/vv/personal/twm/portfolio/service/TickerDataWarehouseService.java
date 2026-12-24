@@ -13,6 +13,8 @@ public interface TickerDataWarehouseService {
 
   void loadBenchmarkData();
 
+  void loadFx(List<String> frontLoadFx);
+
   void loadAnalysisDataForInstruments(Set<String> instruments, boolean isReloadInProgress);
 
   void loadAnalysisDataForInstrumentsViaDbOnly(Set<String> instruments, boolean isReloadInProgress);

@@ -13,6 +13,12 @@ warehouse:
   benchmark-start-date: 20191210
   benchmark-ticker: CM.TO
 
+fx:
+  front-load:
+    - USDCAD=X
+    - CADINR=X
+    - INRCAD=X
+
 locations:
   outdated-symbols: /var/mkt-data-outdated-symbols.txt
   imnt-max-weights: /var/mkt-data-imnt-max-weights.txt

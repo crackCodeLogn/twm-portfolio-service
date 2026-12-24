@@ -58,6 +58,7 @@ public class DataConfig {
 
   private final FileLocationConfig fileLocationConfig;
   private final TickerDataWarehouseConfig tickerDataWarehouseConfig;
+  private final FxConfig fxConfig;
   private final MarketDataPythonEngineFeign marketDataPythonEngineFeign;
   private final MarketDataCrdbServiceFeign marketDataCrdbServiceFeign;
   private final BankCrdbServiceFeign bankCrdbServiceFeign;
@@ -124,6 +125,7 @@ public class DataConfig {
             executorProviderService(),
             discoveryClientService());
     tickerDataWarehouseService.loadBenchmarkData();
+    tickerDataWarehouseService.loadFx(fxConfig.getFrontLoad());
     return tickerDataWarehouseService;
   }
 

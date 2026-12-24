@@ -30,6 +30,7 @@ import com.vv.personal.twm.portfolio.service.InstrumentMetaDataService;
 import com.vv.personal.twm.portfolio.service.ProgressTrackerService;
 import com.vv.personal.twm.portfolio.service.ShutdownManager;
 import com.vv.personal.twm.portfolio.service.TickerDataWarehouseService;
+import com.vv.personal.twm.portfolio.util.CountryUtil;
 import com.vv.personal.twm.portfolio.util.DataConverterUtil;
 import com.vv.personal.twm.portfolio.util.DateFormatUtil;
 import com.vv.personal.twm.portfolio.util.SanitizerUtil;
@@ -82,33 +83,6 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
   private static final String KEY_EXPECTED_DIV_YIELD_PERCENT = "expectedDivYieldPercent";
   private static final String KEY_EXPECTED_RETURN_PERCENT = "expectedReturnPercent";
   private static final String KEY_BETA = "beta";
-
-  private static final Map<MarketDataProto.Country, String> COUNTRY_MARKET_RETURN_SYMBOL_MAP =
-      ImmutableMap.<MarketDataProto.Country, String>builder()
-          .put(MarketDataProto.Country.CA, "^GSPTSE") // S&P/TSX Composite Index
-          .put(MarketDataProto.Country.US, "^GSPC") // S&P 500 Index
-          .put(MarketDataProto.Country.IN, "^NSEI") // Nifty 50 Index
-          .build();
-
-  private static final Map<MarketDataProto.Country, String>
-      COUNTRY_RISK_FREE_RETURN_CUSTOM_SYMBOL_MAP =
-          ImmutableMap.<MarketDataProto.Country, String>builder() // 10 year treasury bonds
-              .put(MarketDataProto.Country.CA, "^RF-CA") // BD.CDN.10YR.DQ.YLD
-              .put(MarketDataProto.Country.US, "^RF-US") // 10 YR
-              .build();
-
-  private static final Map<MarketDataProto.Country, List<MarketDataProto.AccountType>>
-      COUNTRY_MARKET_ACCOUNT_TYPES =
-          ImmutableMap.<MarketDataProto.Country, List<MarketDataProto.AccountType>>builder()
-              .put(
-                  MarketDataProto.Country.CA,
-                  Lists.newArrayList(
-                      MarketDataProto.AccountType.TFSA,
-                      MarketDataProto.AccountType.NR,
-                      MarketDataProto.AccountType.FHSA,
-                      MarketDataProto.AccountType.RRSP))
-              .put(MarketDataProto.Country.IN, Lists.newArrayList(MarketDataProto.AccountType.NR))
-              .build();
 
   private static final boolean IGNORE_ALL_EXCEPT_EQUITY_FOR_OPTIMIZER = true;
 
@@ -284,7 +258,7 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
 
     // load risk-free return
     tickerDataWarehouseService.loadAnalysisDataForInstrumentsViaDbOnly(
-        Sets.newHashSet(COUNTRY_RISK_FREE_RETURN_CUSTOM_SYMBOL_MAP.values()), isReloadInProgress);
+        CountryUtil.getRiskFreeReturnBondMarkers(), isReloadInProgress);
 
     this.imntsNotInPortfolio.addAll(
         tickerDataWarehouseService.loadAnalysisDataForInstrumentsNotInPortfolio(
@@ -1034,7 +1008,8 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
 
   @Override
   public Optional<Double> getLatestRiskFreeReturn(MarketDataProto.Country country) {
-    if (!COUNTRY_RISK_FREE_RETURN_CUSTOM_SYMBOL_MAP.containsKey(country)) {
+    Optional<String> riskFreeReturnBondMarker = CountryUtil.getRiskFreeReturnBondMarker(country);
+    if (riskFreeReturnBondMarker.isEmpty()) {
       log.warn("Did not recognize country {} for latest risk free return extraction", country);
       return Optional.empty();
     }
@@ -1042,25 +1017,24 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
     // https://www.bankofcanada.ca/valet/observations/group/bond_yields_benchmark/csv
     // main website: https://www.bankofcanada.ca/rates/interest-rates/canadian-bonds
 
-    return fetchLatestPrice(COUNTRY_RISK_FREE_RETURN_CUSTOM_SYMBOL_MAP.get(country), TODAY_DATE);
+    return fetchLatestPrice(riskFreeReturnBondMarker.get(), TODAY_DATE);
     // CA -> return Optional.of(3.35); // as of 20260116
     // US -> return Optional.of(4.24); // as of 20260116
   }
 
   @Override
   public Optional<Double> getLatestMarketReturn(MarketDataProto.Country country) {
-    if (!COUNTRY_MARKET_RETURN_SYMBOL_MAP.containsKey(country)) {
+    Optional<String> indexForCountry = CountryUtil.getIndexForCountry(country);
+    if (indexForCountry.isEmpty()) {
       log.warn("Did not recognize country {} for latest market return extraction", country);
       return Optional.empty();
     }
 
-    Optional<Double> currentValue =
-        fetchLatestPrice(COUNTRY_MARKET_RETURN_SYMBOL_MAP.get(country), TODAY_DATE);
+    Optional<Double> currentValue = fetchLatestPrice(indexForCountry.get(), TODAY_DATE);
     if (currentValue.isPresent()) {
       LocalDate tMinus1Year = DateFormatUtil.getLocalDate(TODAY_DATE).minusYears(1);
       Optional<Double> tMinus1YearValue =
-          fetchLatestPrice(
-              COUNTRY_MARKET_RETURN_SYMBOL_MAP.get(country), DateFormatUtil.getDate(tMinus1Year));
+          fetchLatestPrice(indexForCountry.get(), DateFormatUtil.getDate(tMinus1Year));
       return StatisticsUtil.calculateChangePercentage(tMinus1YearValue, currentValue);
     }
 
@@ -1447,8 +1421,52 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
               marketData.get(instrument.getTicker().getSymbol());
           dataListMap.computeIfAbsent(instrument.getAccountType(), k -> new DataList());
 
-          dataListMap.get(instrument.getAccountType()).addBlock(instrument);
+          MarketDataProto.Instrument imnt = instrument;
+          if (instrument.getIssueCountry() != MarketDataProto.Country.CA) {
+            // instrument pricing data needs to be converted to CAD for ACB compute
+            imnt = convertToCadViaFx(instrument);
+            log.info(
+                "FX conversion had to be applied to CAD for imnt {} as it had been issued by {} => {}",
+                instrument.getTicker().getSymbol(),
+                instrument.getIssueCountry(),
+                imnt);
+          }
+          dataListMap.get(instrument.getAccountType()).addBlock(imnt);
         });
+  }
+
+  /**
+   * Primary objective of this to convert the prices of original imnt to CAD denominated equivalent
+   * prices <br>
+   * todo - think about capturing non-CAD designated imnts in a diff workflow? Or mark them
+   * differently?
+   */
+  private MarketDataProto.Instrument convertToCadViaFx(MarketDataProto.Instrument original) {
+    String fxTicker = CountryUtil.getFxToCadTicker(original.getIssueCountry());
+    MarketDataProto.Instrument.Builder imnt =
+        MarketDataProto.Instrument.newBuilder().mergeFrom(original);
+    imnt.getTickerBuilder().clearData();
+
+    original
+        .getTicker()
+        .getDataList()
+        .forEach(value -> {
+          int date = value.getDate();
+          double price = value.getPrice();
+
+          Double fxConverted = tickerDataWarehouseService.getMarketData(fxTicker, date);
+          if (fxConverted != null) {
+            imnt.getTickerBuilder()
+                .addData(
+                    MarketDataProto.Value.newBuilder()
+                        .setDate(date)
+                        .setPrice(price * fxConverted)
+                        .build());
+          }
+        });
+
+    imnt.setCcy(MarketDataProto.CurrencyCode.CAD); // still retaining the origin country to original
+    return imnt.build();
   }
 
   void populateDividends(MarketDataProto.Portfolio portfolio) {
@@ -2267,7 +2285,7 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
   }
 
   private List<MarketDataProto.AccountType> getAccountTypes() {
-    return COUNTRY_MARKET_ACCOUNT_TYPES.get(MarketDataProto.Country.CA);
+    return CountryUtil.getAccountTypesForCountry(MarketDataProto.Country.CA);
   }
 
   private record ImntValuationCurrentPnLAndActual(

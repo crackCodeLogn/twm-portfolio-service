@@ -58,7 +58,7 @@ public class InstrumentMetaDataServiceImpl implements InstrumentMetaDataService 
   private static final String SECTOR_ETF_CASH = "etf-cas";
   private static final Set<String> OVERRIDE_INSTRUMENTS_DIV_YIELD_SKIP_UPDATE = Sets.newHashSet("");
   private static final Map<String, String> OVERRIDE_SECTOR_MAPPING =
-      ImmutableMap.builder()
+      ImmutableMap.<String, String>builder()
           .put("Financial Services", "fin")
           .put("Energy", "energy")
           .put("Communication Services", "comms")

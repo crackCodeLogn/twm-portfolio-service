@@ -13,6 +13,7 @@ import com.vv.personal.twm.portfolio.remote.feign.BankCrdbServiceFeign;
 import com.vv.personal.twm.portfolio.remote.feign.CalcServiceFeign;
 import com.vv.personal.twm.portfolio.service.CompleteBankDataService;
 import com.vv.personal.twm.portfolio.service.ProgressTrackerService;
+import com.vv.personal.twm.portfolio.util.CurrencyUtil;
 import com.vv.personal.twm.portfolio.warehouse.bank.BankAccountWarehouse;
 import com.vv.personal.twm.portfolio.warehouse.bank.BankFixedDepositsWarehouse;
 import com.vv.personal.twm.portfolio.warehouse.bank.BankWarehouse;
@@ -125,7 +126,7 @@ public class CompleteBankDataServiceImpl implements CompleteBankDataService {
   @Override
   public Optional<Pair<BankProto.BankList, BankProto.BankAccounts>> getAllBankAndAccounts(
       BankProto.CurrencyCode ccy) {
-    BankProto.CountryCode ccd = CCD_CCY_MAP.inverse().get(ccy);
+    BankProto.CountryCode ccd = CurrencyUtil.getCcdForCcy(ccy);
 
     Optional<BankProto.BankList> banks = bankWarehouse.getBanksForCountryCode(ccd);
     Optional<BankProto.BankAccounts> bankAccounts =
