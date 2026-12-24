@@ -17,6 +17,7 @@ import com.vv.personal.twm.portfolio.remote.market.outdated.OutdatedSymbols;
 import com.vv.personal.twm.portfolio.service.DiscoveryClientService;
 import com.vv.personal.twm.portfolio.service.ExecutorProviderService;
 import com.vv.personal.twm.portfolio.service.InstrumentMetaDataService;
+import com.vv.personal.twm.portfolio.service.ShutdownManager;
 import com.vv.personal.twm.portfolio.util.DateFormatUtil;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -57,7 +58,7 @@ public class InstrumentMetaDataServiceImpl implements InstrumentMetaDataService 
   private static final String SECTOR_ETF_CASH = "etf-cas";
   private static final Set<String> OVERRIDE_INSTRUMENTS_DIV_YIELD_SKIP_UPDATE = Sets.newHashSet("");
   private static final Map<String, String> OVERRIDE_SECTOR_MAPPING =
-      ImmutableMap.<String, String>builder()
+      ImmutableMap.builder()
           .put("Financial Services", "fin")
           .put("Energy", "energy")
           .put("Communication Services", "comms")
@@ -95,6 +96,7 @@ public class InstrumentMetaDataServiceImpl implements InstrumentMetaDataService 
   private final MarketDataPythonEngineFeign marketDataPythonEngineFeign;
   private final ExecutorProviderService executorProviderService;
   private final DiscoveryClientService discoveryClientService;
+  private final ShutdownManager shutdownManager;
 
   private final ObjectMapper mapper = new ObjectMapper();
 
@@ -127,10 +129,9 @@ public class InstrumentMetaDataServiceImpl implements InstrumentMetaDataService 
           log.info("Skipping load of delisted imnt: {}", imnt);
           continue;
         }
-        tasks.add(
-            () ->
-                processInstrumentForLoad(
-                    imnt, instrument, writeBackToDb, forceReloadDataForCurrentDate));
+        tasks.add(() ->
+            processInstrumentForLoad(
+                imnt, instrument, writeBackToDb, forceReloadDataForCurrentDate));
       }
       int executorThreads =
           Math.max(
@@ -202,7 +203,12 @@ public class InstrumentMetaDataServiceImpl implements InstrumentMetaDataService 
     try {
       String result =
           marketDataCrdbServiceFeign.addMarketMetaDataForPortfolio(true, entireMetaDataPortfolio);
-      log.info("Result of db writeback: {}", result);
+      if ("done".equalsIgnoreCase(result)) {
+        log.info("Result of db writeback: {}", result);
+      } else {
+        log.error("Failed to perform db writeback successfully. Shutting down.");
+        shutdownManager.shutdown(188);
+      }
     } catch (Exception e) {
       log.error("Unable to write instrument meta data to db", e);
     }
@@ -438,18 +444,17 @@ public class InstrumentMetaDataServiceImpl implements InstrumentMetaDataService 
     List<MarketDataProto.Instrument> md = new ArrayList<>(entireMetaData.getInstrumentsList());
     md.addAll(outdatedSymbols.getDelistedSymbols());
     md.sort(Comparator.comparing(v -> v.getTicker().getSymbol()));
-    md.forEach(
-        imntMetaData -> {
-          List<String> values = new ArrayList<>();
-          values.add(imntMetaData.getTicker().getSymbol());
-          if (imntMetaData.getTicker().getType().equals(MarketDataProto.InstrumentType.ETF))
-            values.add(String.format("mer=%.2f", imntMetaData.getMer()));
-          if (!imntMetaData.getSignal().equals(MarketDataProto.Signal.SIG_HOLD))
-            values.add(String.format("signal=%s", imntMetaData.getSignal()));
-          if (imntMetaData.getTicker().getName().startsWith("[D]"))
-            values.add(String.format("name=%s", imntMetaData.getTicker().getName()));
-          builder.append(String.join("|", values)).append(";\n");
-        });
+    md.forEach(imntMetaData -> {
+      List<String> values = new ArrayList<>();
+      values.add(imntMetaData.getTicker().getSymbol());
+      if (imntMetaData.getTicker().getType().equals(MarketDataProto.InstrumentType.ETF))
+        values.add(String.format("mer=%.2f", imntMetaData.getMer()));
+      if (!imntMetaData.getSignal().equals(MarketDataProto.Signal.SIG_HOLD))
+        values.add(String.format("signal=%s", imntMetaData.getSignal()));
+      if (imntMetaData.getTicker().getName().startsWith("[D]"))
+        values.add(String.format("name=%s", imntMetaData.getTicker().getName()));
+      builder.append(String.join("|", values)).append(";\n");
+    });
     return builder.toString();
   }
 
@@ -589,10 +594,9 @@ public class InstrumentMetaDataServiceImpl implements InstrumentMetaDataService 
     result.remove(JSON_KEY_COMP_OFFICERS);
 
     Map<String, String> metadata = new HashMap<>();
-    result.forEach(
-        (metaKey, metaValue) -> {
-          if (Objects.nonNull(metaValue)) metadata.put(metaKey, String.valueOf(metaValue));
-        });
+    result.forEach((metaKey, metaValue) -> {
+      if (Objects.nonNull(metaValue)) metadata.put(metaKey, String.valueOf(metaValue));
+    });
     imntBuilder.putAllMetaData(metadata);
   }
 
@@ -658,19 +662,18 @@ public class InstrumentMetaDataServiceImpl implements InstrumentMetaDataService 
     if (Objects.nonNull(corpActions))
       corpActions
           .iterator()
-          .forEachRemaining(
-              node -> {
-                MarketDataProto.CorporateAction.Builder corporateAction =
-                    MarketDataProto.CorporateAction.newBuilder();
+          .forEachRemaining(node -> {
+            MarketDataProto.CorporateAction.Builder corporateAction =
+                MarketDataProto.CorporateAction.newBuilder();
 
-                corporateAction.setHeader(readValue(node, "header"));
-                if ("Dividend".equalsIgnoreCase(corporateAction.getHeader()))
-                  handleDividendCorporateAction(corporateAction, node);
-                else log.warn("Unknown corporate action : {}", corporateAction.getHeader());
+            corporateAction.setHeader(readValue(node, "header"));
+            if ("Dividend".equalsIgnoreCase(corporateAction.getHeader()))
+              handleDividendCorporateAction(corporateAction, node);
+            else log.warn("Unknown corporate action : {}", corporateAction.getHeader());
 
-                corpActionMessageSet.add(corporateAction.getMessage());
-                corporateActions.add(corporateAction.build());
-              });
+            corpActionMessageSet.add(corporateAction.getMessage());
+            corporateActions.add(corporateAction.build());
+          });
     if (!corporateActions.isEmpty())
       log.info("Found {} dividend corporate actions for {}", corporateActions.size(), imnt);
     imntBuilder.clearCorporateActions();
@@ -723,18 +726,17 @@ public class InstrumentMetaDataServiceImpl implements InstrumentMetaDataService 
     if (Objects.nonNull(compOfficers))
       compOfficers
           .iterator()
-          .forEachRemaining(
-              node -> {
-                MarketDataProto.CompanyOfficer.Builder companyOfficer =
-                    MarketDataProto.CompanyOfficer.newBuilder();
-                companyOfficer.setName(readValue(node, "name"));
-                companyOfficer.setTitle(readValue(node, "title"));
-                companyOfficer.setTotalPay(readValue(node, "totalPay"));
-                companyOfficer.setFiscalYear(readValue(node, "fiscalYear"));
-                companyOfficer.setAge(readValue(node, "age"));
+          .forEachRemaining(node -> {
+            MarketDataProto.CompanyOfficer.Builder companyOfficer =
+                MarketDataProto.CompanyOfficer.newBuilder();
+            companyOfficer.setName(readValue(node, "name"));
+            companyOfficer.setTitle(readValue(node, "title"));
+            companyOfficer.setTotalPay(readValue(node, "totalPay"));
+            companyOfficer.setFiscalYear(readValue(node, "fiscalYear"));
+            companyOfficer.setAge(readValue(node, "age"));
 
-                companyOfficers.add(companyOfficer.build());
-              });
+            companyOfficers.add(companyOfficer.build());
+          });
     imntBuilder.addAllCompanyOfficers(companyOfficers);
   }
 

@@ -20,10 +20,7 @@ import com.vv.personal.twm.portfolio.model.tracking.ProgressTracker;
 import com.vv.personal.twm.portfolio.remote.feign.CalcPythonEngine;
 import com.vv.personal.twm.portfolio.remote.feign.MarketDataCrdbServiceFeign;
 import com.vv.personal.twm.portfolio.remote.feign.MarketDataPythonEngineFeign;
-import com.vv.personal.twm.portfolio.service.ComputeMarketStatisticsService;
-import com.vv.personal.twm.portfolio.service.InstrumentMetaDataService;
-import com.vv.personal.twm.portfolio.service.ProgressTrackerService;
-import com.vv.personal.twm.portfolio.service.TickerDataWarehouseService;
+import com.vv.personal.twm.portfolio.service.*;
 import com.vv.personal.twm.portfolio.util.DateFormatUtil;
 import com.vv.personal.twm.portfolio.util.TestInstrument;
 import java.time.LocalDate;
@@ -51,6 +48,7 @@ class CompleteMarketDataServiceImplTest {
   @Mock private ComputeMarketStatisticsService computeMarketStatisticsService;
   @Mock private MarketDataCrdbServiceFeign marketDataCrdbServiceFeign;
   @Mock private InstrumentMetaDataService instrumentMetaDataService;
+  @Mock private ShutdownManager shutdownManager;
 
   private CompleteMarketDataServiceImpl completeMarketDataService;
 
@@ -67,7 +65,8 @@ class CompleteMarketDataServiceImplTest {
             calcPythonEngine,
             progressTrackerService,
             computeMarketStatisticsService,
-            marketDataCrdbServiceFeign);
+            marketDataCrdbServiceFeign,
+            shutdownManager);
     clearInvocations(progressTrackerService);
     clearInvocations(tickerDataWarehouseService);
   }

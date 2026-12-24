@@ -8,6 +8,7 @@ import com.vv.personal.twm.portfolio.remote.feign.MarketDataCrdbServiceFeign;
 import com.vv.personal.twm.portfolio.remote.feign.MarketDataPythonEngineFeign;
 import com.vv.personal.twm.portfolio.service.DiscoveryClientService;
 import com.vv.personal.twm.portfolio.service.ExecutorProviderService;
+import com.vv.personal.twm.portfolio.service.ShutdownManager;
 import com.vv.personal.twm.portfolio.util.TextReaderUtil;
 import java.util.Collections;
 import java.util.List;
@@ -30,6 +31,7 @@ class InstrumentMetaDataServiceImplTest {
   @Mock private MarketDataPythonEngineFeign marketDataPythonEngineFeign;
   @Mock private ExecutorProviderService executorProviderService;
   @Mock private DiscoveryClientService discoveryClientService;
+  @Mock private ShutdownManager shutdownManager;
 
   private InstrumentMetaDataServiceImpl instrumentMetaDataService;
 
@@ -41,7 +43,8 @@ class InstrumentMetaDataServiceImplTest {
             marketDataCrdbServiceFeign,
             marketDataPythonEngineFeign,
             executorProviderService,
-            discoveryClientService);
+            discoveryClientService,
+            shutdownManager);
   }
 
   @Test

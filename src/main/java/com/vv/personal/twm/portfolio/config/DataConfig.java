@@ -20,6 +20,7 @@ import com.vv.personal.twm.portfolio.service.ExtractMarketPortfolioDataService;
 import com.vv.personal.twm.portfolio.service.InstrumentMetaDataService;
 import com.vv.personal.twm.portfolio.service.ProgressTrackerService;
 import com.vv.personal.twm.portfolio.service.ReloadService;
+import com.vv.personal.twm.portfolio.service.ShutdownManager;
 import com.vv.personal.twm.portfolio.service.TickerDataWarehouseService;
 import com.vv.personal.twm.portfolio.service.impl.CentralDataPointServiceImpl;
 import com.vv.personal.twm.portfolio.service.impl.CompleteBankDataServiceImpl;
@@ -63,6 +64,7 @@ public class DataConfig {
   private final CalcServiceFeign calcServiceFeign;
   private final CalcPythonEngine calcPythonEngine;
   private final DiscoveryClient discoveryClient;
+  private final ShutdownManager shutdownManager;
 
   @Bean
   public TickerDataWarehouse tickerDataWarehouse() {
@@ -107,7 +109,7 @@ public class DataConfig {
   @Bean
   public ExtractMarketPortfolioDataService extractMarketPortfolioDataService() {
     return new ExtractMarketPortfolioDataServiceImpl(
-        marketDataCrdbServiceFeign, fileLocationConfig);
+        marketDataCrdbServiceFeign, fileLocationConfig, shutdownManager);
   }
 
   @Bean
@@ -150,7 +152,8 @@ public class DataConfig {
             calcPythonEngine,
             progressTrackerService(),
             computeMarketStatisticsService(),
-            marketDataCrdbServiceFeign);
+            marketDataCrdbServiceFeign,
+            shutdownManager);
     marketDataService.setOutdatedSymbols(outdatedSymbols());
     return marketDataService;
   }
@@ -170,7 +173,8 @@ public class DataConfig {
             marketDataCrdbServiceFeign,
             marketDataPythonEngineFeign,
             executorProviderService(),
-            discoveryClientService());
+            discoveryClientService(),
+            shutdownManager);
     instrumentMetaDataService.setOutdatedSymbols(outdatedSymbols());
     return instrumentMetaDataService;
   }

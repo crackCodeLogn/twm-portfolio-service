@@ -5,7 +5,6 @@ import static com.vv.personal.twm.portfolio.util.SanitizerUtil.sanitizeDouble;
 import static java.lang.Double.NaN;
 
 import com.google.common.collect.HashBasedTable;
-import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Sets;
 import com.google.common.collect.Table;
@@ -29,6 +28,7 @@ import com.vv.personal.twm.portfolio.service.ComputeMarketStatisticsService;
 import com.vv.personal.twm.portfolio.service.ExtractMarketPortfolioDataService;
 import com.vv.personal.twm.portfolio.service.InstrumentMetaDataService;
 import com.vv.personal.twm.portfolio.service.ProgressTrackerService;
+import com.vv.personal.twm.portfolio.service.ShutdownManager;
 import com.vv.personal.twm.portfolio.service.TickerDataWarehouseService;
 import com.vv.personal.twm.portfolio.util.DataConverterUtil;
 import com.vv.personal.twm.portfolio.util.DateFormatUtil;
@@ -161,6 +161,7 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
   private final ComputeMarketStatisticsService computeMarketStatisticsService;
   private final MarketDataCrdbServiceFeign marketDataCrdbServiceFeign;
   private final CalcPythonEngine calcPythonEngine;
+  private final ShutdownManager shutdownManager;
 
   private Optional<Table<String, String, Double>> correlationMatrix;
   private OutdatedSymbols outdatedSymbols;
@@ -179,7 +180,8 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
       CalcPythonEngine calcPythonEngine,
       ProgressTrackerService progressTrackerService,
       ComputeMarketStatisticsService computeMarketStatisticsService,
-      MarketDataCrdbServiceFeign marketDataCrdbServiceFeign) {
+      MarketDataCrdbServiceFeign marketDataCrdbServiceFeign,
+      ShutdownManager shutdownManager) {
     marketData = new ConcurrentHashMap<>();
     imntDividendsMap = new ConcurrentHashMap<>();
     imntSellRecordMap = new ConcurrentHashMap<>();
@@ -214,6 +216,8 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
     this.computeMarketStatisticsService = computeMarketStatisticsService;
     this.marketDataCrdbServiceFeign = marketDataCrdbServiceFeign;
     this.calcPythonEngine = calcPythonEngine;
+    this.shutdownManager = shutdownManager;
+
     this.allDividends = new ArrayList<>(10000);
   }
 
@@ -1710,7 +1714,10 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
                   .floorEntry(TODAY_DATE)
                   .getValue()
                   .get(MarketDataProto.AccountType.FHSA));
-    } else log.error("Failed to compute pnL. Check logs for relevant error.");
+    } else {
+      log.error("Failed to compute pnL. Check logs for relevant error.");
+      shutdownManager.shutdown(155);
+    }
   }
 
   void populateSellPnlData() {
@@ -1723,8 +1730,9 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
           while (node != null) {
             if (node.getInstrument().getDirection() == MarketDataProto.Direction.SELL) {
               if (node.getPrev() == null) {
-                log.error("Cannot handle short sell yet.");
+                log.error("Cannot handle short sell yet. Violating imnt: {}", imnt);
                 failed = true;
+                shutdownManager.shutdown(199);
                 break;
               }
               DataNode prev = node.getPrev();

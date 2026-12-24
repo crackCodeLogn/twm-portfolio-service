@@ -6,6 +6,7 @@ import com.vv.personal.twm.portfolio.model.market.warehouse.PortfolioData;
 import com.vv.personal.twm.portfolio.remote.feign.MarketDataCrdbServiceFeign;
 import com.vv.personal.twm.portfolio.remote.market.transactions.DownloadMarketTransactions;
 import com.vv.personal.twm.portfolio.service.ExtractMarketPortfolioDataService;
+import com.vv.personal.twm.portfolio.service.ShutdownManager;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -26,6 +27,7 @@ public class ExtractMarketPortfolioDataServiceImpl implements ExtractMarketPortf
 
   private final MarketDataCrdbServiceFeign marketDataCrdbServiceFeign;
   private final FileLocationConfig fileLocationConfig;
+  private final ShutdownManager shutdownManager;
 
   @Override
   public PortfolioData extractMarketPortfolioData(MarketDataProto.Direction direction) {
@@ -50,7 +52,7 @@ public class ExtractMarketPortfolioDataServiceImpl implements ExtractMarketPortf
       log.info(
           "Pushing {} new {} transactions to db", newTransactions.getInstrumentsCount(), direction);
       String result = marketDataCrdbServiceFeign.postTransactions(newTransactions.build());
-      if (result.equals("Done")) {
+      if ("done".equalsIgnoreCase(result)) {
         log.info(
             "Result of posting {} {} transactions to db: {}",
             newTransactions.getInstrumentsCount(),
@@ -61,6 +63,7 @@ public class ExtractMarketPortfolioDataServiceImpl implements ExtractMarketPortf
             "Failed to post {} {} transactions to db",
             newTransactions.getInstrumentsCount(),
             direction);
+        shutdownManager.shutdown(131);
       }
     } else {
       log.info("No new {} transactions to push to db", direction);
@@ -107,21 +110,20 @@ public class ExtractMarketPortfolioDataServiceImpl implements ExtractMarketPortf
     Map<String, MarketDataProto.Instrument> transactions = new HashMap<>();
     portfolio
         .getInstrumentsList()
-        .forEach(
-            instrument -> {
-              String orderId = instrument.getMetaDataOrDefault("orderId", "");
-              if (StringUtils.isEmpty(orderId)) {
-                log.warn("Did not find orderId for {}", instrument);
-              } else {
-                if (transactions.containsKey(orderId)) {
-                  log.error(
-                      "OrderId {} already present in transactions. This should not happen, check data source",
-                      orderId);
-                } else {
-                  transactions.put(orderId, instrument);
-                }
-              }
-            });
+        .forEach(instrument -> {
+          String orderId = instrument.getMetaDataOrDefault("orderId", "");
+          if (StringUtils.isEmpty(orderId)) {
+            log.warn("Did not find orderId for {}", instrument);
+          } else {
+            if (transactions.containsKey(orderId)) {
+              log.error(
+                  "OrderId {} already present in transactions. This should not happen, check data source",
+                  orderId);
+            } else {
+              transactions.put(orderId, instrument);
+            }
+          }
+        });
 
     return transactions;
   }
@@ -148,11 +150,19 @@ public class ExtractMarketPortfolioDataServiceImpl implements ExtractMarketPortf
           newTransactions.getInstrumentsCount(),
           accountTypeStr);
       String result = marketDataCrdbServiceFeign.postTransactions(newTransactions.build());
-      log.info(
-          "Result of posting {} {} dividends to db: {}",
-          newTransactions.getInstrumentsCount(),
-          accountTypeStr,
-          result);
+      if ("done".equalsIgnoreCase(result)) {
+        log.info(
+            "Result of posting {} {} dividends to db: {}",
+            newTransactions.getInstrumentsCount(),
+            accountTypeStr,
+            result);
+      } else {
+        log.error(
+            "Failed to post {} {} dividends to db",
+            newTransactions.getInstrumentsCount(),
+            accountTypeStr);
+        shutdownManager.shutdown(132);
+      }
     } else {
       log.info("No new {} dividends to push to db", accountTypeStr);
     }
