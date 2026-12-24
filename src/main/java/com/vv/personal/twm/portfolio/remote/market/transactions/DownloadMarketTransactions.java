@@ -149,8 +149,11 @@ public class DownloadMarketTransactions {
       String accountNumber = parts.get(10);
       String transactionType = parts.get(11).toLowerCase();
       String imntName = parts.get(12);
-
       MarketDataProto.Country countryCode = MarketDataProto.Country.valueOf(parts.get(13));
+      // String directionFromSheet = parts.get(14); // not reqd
+      double commissionOrFxFee = Double.parseDouble(parts.get(15)); // always in CAD
+      String notes = parts.get(16);
+
       String symbol = getSymbol(imntCode, countryCode);
 
       MarketDataProto.Value value =
@@ -178,6 +181,9 @@ public class DownloadMarketTransactions {
               .putMetaData("accountNumber", accountNumber)
               .putMetaData("transactionType", transactionType)
               .putMetaData("countryCode", countryCode.name())
+              // .putMetaData("directionFromSheet", directionFromSheet) // not reqd
+              .putMetaData("commissionOrFxFee", String.valueOf(commissionOrFxFee))
+              .putMetaData("notes", notes)
               .build();
       portfolio.addInstruments(instrument);
     }

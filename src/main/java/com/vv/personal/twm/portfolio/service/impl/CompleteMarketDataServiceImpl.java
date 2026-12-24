@@ -1456,11 +1456,24 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
 
           Double fxConverted = tickerDataWarehouseService.getMarketData(fxTicker, date);
           if (fxConverted != null) {
+            double commissionOrFxFee =
+                Double.parseDouble(imnt.getMetaDataMap().getOrDefault("commissionOrFxFee", "0.0"));
+
+            if (commissionOrFxFee > 0.0) {
+              log.warn(
+                  "Detected a non-zero commission/fx fee of {} for imnt {} at date {} for direction {}",
+                  commissionOrFxFee,
+                  imnt.getTicker().getSymbol(),
+                  date,
+                  imnt.getDirection());
+              price -= commissionOrFxFee;
+            }
+
             imnt.getTickerBuilder()
                 .addData(
                     MarketDataProto.Value.newBuilder()
                         .setDate(date)
-                        .setPrice(price * fxConverted)
+                        .setPrice(price * fxConverted - commissionOrFxFee)
                         .build());
           }
         });
