@@ -101,4 +101,6 @@ public interface CompleteMarketDataService {
   MarketDataProto.Portfolio getRegisteredAccountUsage(MarketDataProto.AccountType accType);
 
   List<String> getActiveMarketInstruments();
+
+  String exportUnrealizedMarketData();
 }

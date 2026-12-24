@@ -340,6 +340,11 @@ public class CentralDataPointServiceImpl implements CentralDataPointService {
         .build();
   }
 
+  @Override
+  public String exportUnrealizedMarketData() {
+    return completeMarketDataService.exportUnrealizedMarketData();
+  }
+
   private DataPacketProto.DataPacket generateDataPacketForBankAndAccounts(
       Optional<Pair<BankProto.BankList, BankProto.BankAccounts>> bankAndAccounts) {
     if (bankAndAccounts.isEmpty()) return DataPacketProto.DataPacket.newBuilder().build();

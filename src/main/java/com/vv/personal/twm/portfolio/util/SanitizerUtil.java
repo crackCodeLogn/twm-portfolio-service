@@ -36,6 +36,10 @@ public final class SanitizerUtil {
     return input.map(v -> String.format("%.02f", v)).orElse("0.0");
   }
 
+  public static String sanitizeAndFormat6Double(Double input) {
+    return input == null ? "0.0" : String.format("%.06f", input);
+  }
+
   public static String sanitizeString(String input) {
     return StringUtils.isEmpty(input) ? EMPTY : input.replaceAll(" [Mm]anufactured", "-m").strip();
   }

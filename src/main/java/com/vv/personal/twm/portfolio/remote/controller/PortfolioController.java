@@ -396,6 +396,13 @@ public class PortfolioController {
     return centralDataPointService.getActiveMarketInstruments();
   }
 
+  @GetMapping("/market/export/unrealized")
+  public String exportUnrealizedMarketData() {
+    log.info("exportUnrealizedMarketData invoked");
+
+    return centralDataPointService.exportUnrealizedMarketData();
+  }
+
   @GetMapping("/banking")
   public DataPacketProto.DataPacket getBankingData(@RequestParam("ccy") String ccy) {
     log.info("getBankingData invoked");

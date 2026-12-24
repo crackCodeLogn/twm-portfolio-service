@@ -1,6 +1,7 @@
 package com.vv.personal.twm.portfolio.service.impl;
 
 import static com.vv.personal.twm.portfolio.util.SanitizerUtil.sanitizeAndFormat2Double;
+import static com.vv.personal.twm.portfolio.util.SanitizerUtil.sanitizeAndFormat6Double;
 import static com.vv.personal.twm.portfolio.util.SanitizerUtil.sanitizeDouble;
 import static java.lang.Double.NaN;
 
@@ -34,7 +35,11 @@ import com.vv.personal.twm.portfolio.util.CountryUtil;
 import com.vv.personal.twm.portfolio.util.DataConverterUtil;
 import com.vv.personal.twm.portfolio.util.DateFormatUtil;
 import com.vv.personal.twm.portfolio.util.SanitizerUtil;
+import com.vv.personal.twm.portfolio.util.TextWriterUtil;
 import com.vv.personal.twm.portfolio.util.math.StatisticsUtil;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -1391,6 +1396,68 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
     }
 
     return tickerDataWarehouseService.getImntsForDate(getBenchMarkCurrentDate());
+  }
+
+  @Override
+  public String exportUnrealizedMarketData() {
+    List<String> exportData = new ArrayList<>();
+    exportData.add(
+        StringUtils.join(
+            List.of(
+                "AccountType",
+                "Symbol",
+                "Quantity",
+                "ACB",
+                "TotalBookCost",
+                "TotalCurrentCost",
+                "PnL"),
+            "|"));
+
+    unrealizedImntPnLMap.forEach((imnt, accountTypeMap) ->
+        accountTypeMap
+            .keySet()
+            .forEach(accountType -> {
+              Map.Entry<Integer, Double> dateValueEntry =
+                  accountTypeMap.get(accountType).floorEntry(TODAY_DATE);
+              if (dateValueEntry != null) {
+                double currentValuationPnL = dateValueEntry.getValue();
+
+                DataNode lastImntNode = marketData.get(imnt).get(accountType).getTail();
+                double investmentActual =
+                    lastImntNode.getAcb().getAcbPerUnit() * lastImntNode.getRunningQuantity();
+                double qty = lastImntNode.getRunningQuantity();
+
+                if (qty > 0.0) {
+                  exportData.add(
+                      StringUtils.join(
+                          List.of(
+                              accountType.name(),
+                              imnt.endsWith(".TO") ? imnt.substring(0, imnt.length() - 3) : imnt,
+                              sanitizeAndFormat6Double(lastImntNode.getRunningQuantity()), // qty
+                              sanitizeAndFormat6Double(
+                                  lastImntNode.getAcb().getAcbPerUnit()), // acb ~ book cost single
+                              sanitizeAndFormat6Double(investmentActual), // total book cost
+                              sanitizeAndFormat6Double(currentValuationPnL), // total current cost
+                              sanitizeAndFormat6Double(
+                                  currentValuationPnL - investmentActual) // pnl
+                              ),
+                          "|"));
+                }
+              }
+            }));
+    log.info("Generated {} lines of export data", exportData.size());
+    Collections.sort(exportData);
+
+    try {
+      Path outputFile = Files.createTempFile("unrealized-data", ".psv");
+      if (TextWriterUtil.write(exportData, outputFile)) {
+        log.info("Export ready at {}", outputFile.toAbsolutePath());
+        return "Done";
+      }
+    } catch (IOException _) {
+    }
+    log.error("Export failed");
+    return "Failed";
   }
 
   @Override
