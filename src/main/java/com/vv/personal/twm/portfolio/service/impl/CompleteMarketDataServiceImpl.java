@@ -1432,7 +1432,7 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
                       StringUtils.join(
                           List.of(
                               accountType.name(),
-                              imnt.endsWith(".TO") ? imnt.substring(0, imnt.length() - 3) : imnt,
+                              stripSymbolExtension(imnt),
                               sanitizeAndFormat6Double(lastImntNode.getRunningQuantity()), // qty
                               sanitizeAndFormat6Double(
                                   lastImntNode.getAcb().getAcbPerUnit()), // acb ~ book cost single
@@ -2366,6 +2366,12 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
 
   private List<MarketDataProto.AccountType> getAccountTypes() {
     return CountryUtil.getAccountTypesForCountry(MarketDataProto.Country.CA);
+  }
+
+  private String stripSymbolExtension(String symbol) {
+    if (symbol.endsWith(".TO")) return symbol.substring(0, symbol.length() - 3);
+    if (symbol.endsWith(".V")) return symbol.substring(0, symbol.length() - 2);
+    return symbol;
   }
 
   private record ImntValuationCurrentPnLAndActual(

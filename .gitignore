@@ -8,6 +8,9 @@ mvn*
 
 tasks.md
 
+bin/comparator/src/
+bin/comparator/*log
+
 ### STS ###
 .apt_generated
 .classpath
