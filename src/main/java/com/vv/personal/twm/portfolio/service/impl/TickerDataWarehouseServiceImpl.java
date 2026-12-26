@@ -73,6 +73,7 @@ public class TickerDataWarehouseServiceImpl implements TickerDataWarehouseServic
   public void loadAnalysisDataForInstruments(Set<String> instruments, boolean isReloadInProgress) {
     // starting gradual parallelize, accounting for pressure on py flask
     List<Callable<Void>> tasks = Lists.newArrayList();
+
     StopWatch stopWatch = StopWatch.createStarted();
     for (String instrument : instruments) {
       tasks.add(() -> {
@@ -397,12 +398,13 @@ public class TickerDataWarehouseServiceImpl implements TickerDataWarehouseServic
     if (tickerData == null) return;
 
     String ticker = tickerData.getSymbol();
-    tickerData
-        .getDataList()
-        .forEach(value -> {
-          LocalDate date = DateFormatUtil.getLocalDate(value.getDate());
-          tickerDataWarehouse.put(date, ticker, value.getPrice());
-        });
+    // #SPECIAL-PROVISION-101
+    if ("BEP-UN.TO".equals(ticker)) ticker = "BEP.TO";
+
+    for (MarketDataProto.Value value : tickerData.getDataList()) {
+      LocalDate date = DateFormatUtil.getLocalDate(value.getDate());
+      tickerDataWarehouse.put(date, ticker, value.getPrice());
+    }
   }
 
   private void populateMarketDates(MarketDataProto.Ticker benchmarkTickerData) {

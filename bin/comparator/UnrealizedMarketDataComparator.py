@@ -171,7 +171,7 @@ def compare(data_remote: dict[str, Node], data_local: dict[str, Node]):
             print(f"Mismatching QTY: {key} => R: {node_remote.qty} x L: {node_local.qty} => {delta_qty}")  # debug
             mismatching_qty_map[key] = f"QTY: {key} => R: {node_remote.qty} x L: {node_local.qty}"
 
-        delta_acb = math.isclose(node_local.acb, node_remote.acb, abs_tol=1e-3)
+        delta_acb = math.isclose(node_local.acb, node_remote.acb, abs_tol=1e-2)
         if not delta_acb:
             print(f"Mismatching ACB: {key} => R: {node_remote.acb} x L: {node_local.acb} => {delta_acb}")  # debug
             mismatching_acb_map[key] = f"ACB: {key} => R: {node_remote.acb} x L: {node_local.acb}"

@@ -254,7 +254,12 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
     // load analysis data for imnts which are bought
     progressTrackerService.publishProgressTracker(
         CLIENT_VIVEK, ProgressTracker.LOADING_MARKET_LOAD_ANALYSIS);
-    tickerDataWarehouseService.loadAnalysisDataForInstruments(getInstruments(), isReloadInProgress);
+
+    Set<String> instruments = Sets.newHashSet(getInstruments());
+    // #SPECIAL-PROVISION-101
+    instruments.add("BEP-UN.TO");
+    instruments.add("BEP.TO");
+    tickerDataWarehouseService.loadAnalysisDataForInstruments(instruments, isReloadInProgress);
 
     // load sell pnl data
     progressTrackerService.publishProgressTracker(
