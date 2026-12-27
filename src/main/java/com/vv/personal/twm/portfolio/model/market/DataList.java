@@ -38,16 +38,16 @@ public class DataList {
   public void addBlock(MarketDataProto.Instrument instrument) {
     DataNode dataNode = new DataNode(instrument);
     blocks++;
-    if (head == null) {
+    if (head == null) { // new node
       head = dataNode;
       tail = dataNode;
     } else {
-      if (instrument.getDirection() == MarketDataProto.Direction.BUY) {
+      if (instrument.getEventType() == MarketDataProto.EventType.ET_BUY) {
         dataNode.setPrev(tail);
         tail.setNext(dataNode);
         tail = dataNode;
-      } else { // in case of SELL, need to find the correct place for new node according to trade
-        // date
+      } else if (instrument.getEventType() == MarketDataProto.EventType.ET_SELL) {
+        // in case of SELL, need to find the correct place for new node according to trade date
         boolean insertedSellNode = false;
         DataNode last = tail;
         while (last != null) { // as the first node is assumed to be of BUY type, ALWAYS.
@@ -73,6 +73,9 @@ public class DataList {
           throw new UnsupportedOperationException(
               "Does not allow short selling of instruments yet!");
         }
+      } else {
+        throw new IllegalStateException(
+            "Not yet supported event type: " + instrument.getEventType());
       }
     }
 

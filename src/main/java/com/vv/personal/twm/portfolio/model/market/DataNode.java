@@ -54,14 +54,14 @@ public class DataNode {
    */
   public void computeAcb() {
     double totalAcb, acbU;
-    if (prev == null) { // no short selling, so assuming first node will always have BUY direction
+    if (prev == null) { // no short selling, so assuming first node will always have BUY EventType
       // this price is total buy price transaction (price per share * qty)
       totalAcb = instrument.getTicker().getData(0).getPrice();
       // BUY assumption for first node, direct use of qty > 0
       acbU = totalAcb / runningQuantity;
 
-    } else { // consider direction now
-      if (instrument.getDirection() == MarketDataProto.Direction.BUY) {
+    } else { // consider event type now
+      if (instrument.getEventType() == MarketDataProto.EventType.ET_BUY) {
         if (!oneTimeProcessed) {
           runningQuantity += prev.getRunningQuantity();
           oneTimeProcessed = true;
@@ -73,7 +73,7 @@ public class DataNode {
 
         totalAcb = prev.getAcb().getTotalAcb() + instrument.getTicker().getData(0).getPrice();
         acbU = totalAcb / runningQuantity;
-      } else { // SELL direction
+      } else if (instrument.getEventType() == MarketDataProto.EventType.ET_SELL) {
         // IMPORTANT -- ACB/U is NOT updated on SELL, only the total ACB decreases due to qty drop
         acbU = prev.getAcb().getAcbPerUnit();
         // original pnl formula => (price-per-share - acbu) * sold-qty
@@ -98,6 +98,9 @@ public class DataNode {
                 : prev.getAcb().getTotalAcb() - instrument.getTicker().getData(0).getPrice();*/
         if (runningQuantity == 0.0) acbU = 0.0; // closing position
         totalAcb = runningQuantity * acbU; // updated r-qty, and prevents any <= 0 incorrect calc
+      } else {
+        throw new IllegalStateException(
+            "Not yet supported event type: " + instrument.getEventType());
       }
     }
     acb = ACB.builder().totalAcb(totalAcb).acbPerUnit(acbU).build();

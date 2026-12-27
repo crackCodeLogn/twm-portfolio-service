@@ -1,6 +1,12 @@
 package com.vv.personal.twm.portfolio.model.market;
 
+import static com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDataProto.EventType.ET_DERIVED_BUY;
+import static com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDataProto.EventType.ET_MANUAL_DISPOSITION;
+import static com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDataProto.EventType.ET_ROC;
+import static com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDataProto.EventType.ET_SPINOFF_FMV;
+import static com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDataProto.EventType.ET_SPINOFF_PCT;
 import static com.vv.personal.twm.portfolio.TestConstants.DELTA_PRECISION;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDataProto;
@@ -15,7 +21,8 @@ class DataNodeTest {
   @Test
   public void firstDataNodeCreation() {
     MarketDataProto.Instrument instrument =
-        generateInstrument(10, 50.1, MarketDataProto.Direction.BUY); // this price is the price paid
+        generateInstrument(
+            10, 50.1, MarketDataProto.EventType.ET_BUY); // this price is the price paid
 
     DataNode dataNode = new DataNode(instrument);
     dataNode.computeAcb();
@@ -30,9 +37,11 @@ class DataNodeTest {
   @Test
   public void notNullPreviousDataNodeCreation() {
     MarketDataProto.Instrument firstImnt =
-        generateInstrument(10, 50.1, MarketDataProto.Direction.BUY); // this price is the price paid
+        generateInstrument(
+            10, 50.1, MarketDataProto.EventType.ET_BUY); // this price is the price paid
     MarketDataProto.Instrument secondImnt =
-        generateInstrument(20, 100, MarketDataProto.Direction.BUY); // this price is the price paid
+        generateInstrument(
+            20, 100, MarketDataProto.EventType.ET_BUY); // this price is the price paid
 
     DataNode firstNode = new DataNode(firstImnt);
     DataNode secondNode = new DataNode(secondImnt);
@@ -56,9 +65,11 @@ class DataNodeTest {
   @Test
   public void preventMultiComputeAcbInBuy() {
     MarketDataProto.Instrument firstImnt =
-        generateInstrument(10, 50.1, MarketDataProto.Direction.BUY); // this price is the price paid
+        generateInstrument(
+            10, 50.1, MarketDataProto.EventType.ET_BUY); // this price is the price paid
     MarketDataProto.Instrument secondImnt =
-        generateInstrument(20, 100, MarketDataProto.Direction.BUY); // this price is the price paid
+        generateInstrument(
+            20, 100, MarketDataProto.EventType.ET_BUY); // this price is the price paid
 
     DataNode firstNode = new DataNode(firstImnt);
     DataNode secondNode = new DataNode(secondImnt);
@@ -87,9 +98,11 @@ class DataNodeTest {
   @Test
   public void preventMultiComputeAcbInSell() {
     MarketDataProto.Instrument firstImnt =
-        generateInstrument(10, 50.1, MarketDataProto.Direction.BUY); // this price is the price paid
+        generateInstrument(
+            10, 50.1, MarketDataProto.EventType.ET_BUY); // this price is the price paid
     MarketDataProto.Instrument secondImnt =
-        generateInstrument(1, 6, MarketDataProto.Direction.SELL); // this price is the price sold at
+        generateInstrument(
+            1, 6, MarketDataProto.EventType.ET_SELL); // this price is the price sold at
 
     DataNode firstNode = new DataNode(firstImnt);
     DataNode secondNode = new DataNode(secondImnt);
@@ -116,11 +129,132 @@ class DataNodeTest {
     assertEquals(5.01, secondNode.getAcb().getAcbPerUnit(), DELTA_PRECISION);
   }
 
+  // this will be resolved as i put in support for more event type processing
+  @Test
+  void unsupportedEventType_DERIVED_BUY() {
+    assertThatThrownBy(
+            () -> {
+              MarketDataProto.Instrument firstImnt =
+                  generateInstrument(
+                      10, 50.1, MarketDataProto.EventType.ET_BUY); // this price is the price paid
+              MarketDataProto.Instrument secondImnt =
+                  generateInstrument(20, 100, ET_DERIVED_BUY); // this price is the price paid
+
+              DataNode firstNode = new DataNode(firstImnt);
+              DataNode secondNode = new DataNode(secondImnt);
+
+              firstNode.setNext(secondNode);
+              secondNode.setPrev(firstNode);
+
+              firstNode.computeAcb();
+              secondNode.computeAcb();
+            })
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("Not yet supported event type: " + ET_DERIVED_BUY.name());
+  }
+
+  // this will be resolved as i put in support for more event type processing
+  @Test
+  void unsupportedEventType_MANUAL_DISPOSITION() {
+    assertThatThrownBy(
+            () -> {
+              MarketDataProto.Instrument firstImnt =
+                  generateInstrument(
+                      10, 50.1, MarketDataProto.EventType.ET_BUY); // this price is the price paid
+              MarketDataProto.Instrument secondImnt =
+                  generateInstrument(
+                      20, 100, ET_MANUAL_DISPOSITION); // this price is the price paid
+
+              DataNode firstNode = new DataNode(firstImnt);
+              DataNode secondNode = new DataNode(secondImnt);
+
+              firstNode.setNext(secondNode);
+              secondNode.setPrev(firstNode);
+
+              firstNode.computeAcb();
+              secondNode.computeAcb();
+            })
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("Not yet supported event type: " + ET_MANUAL_DISPOSITION.name());
+  }
+
+  // this will be resolved as i put in support for more event type processing
+  @Test
+  void unsupportedEventType_SPINOFF_FMV() {
+    assertThatThrownBy(
+            () -> {
+              MarketDataProto.Instrument firstImnt =
+                  generateInstrument(
+                      10, 50.1, MarketDataProto.EventType.ET_BUY); // this price is the price paid
+              MarketDataProto.Instrument secondImnt =
+                  generateInstrument(20, 100, ET_SPINOFF_FMV); // this price is the price paid
+
+              DataNode firstNode = new DataNode(firstImnt);
+              DataNode secondNode = new DataNode(secondImnt);
+
+              firstNode.setNext(secondNode);
+              secondNode.setPrev(firstNode);
+
+              firstNode.computeAcb();
+              secondNode.computeAcb();
+            })
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("Not yet supported event type: " + ET_SPINOFF_FMV.name());
+  }
+
+  // this will be resolved as i put in support for more event type processing
+  @Test
+  void unsupportedEventType_SPINOFF_PCT() {
+    assertThatThrownBy(
+            () -> {
+              MarketDataProto.Instrument firstImnt =
+                  generateInstrument(
+                      10, 50.1, MarketDataProto.EventType.ET_BUY); // this price is the price paid
+              MarketDataProto.Instrument secondImnt =
+                  generateInstrument(20, 100, ET_SPINOFF_PCT); // this price is the price paid
+
+              DataNode firstNode = new DataNode(firstImnt);
+              DataNode secondNode = new DataNode(secondImnt);
+
+              firstNode.setNext(secondNode);
+              secondNode.setPrev(firstNode);
+
+              firstNode.computeAcb();
+              secondNode.computeAcb();
+            })
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("Not yet supported event type: " + ET_SPINOFF_PCT.name());
+  }
+
+  // this will be resolved as i put in support for more event type processing
+  @Test
+  void unsupportedEventType_ROC() {
+    assertThatThrownBy(
+            () -> {
+              MarketDataProto.Instrument firstImnt =
+                  generateInstrument(
+                      10, 50.1, MarketDataProto.EventType.ET_BUY); // this price is the price paid
+              MarketDataProto.Instrument secondImnt =
+                  generateInstrument(20, 100, ET_ROC); // this price is the price paid
+
+              DataNode firstNode = new DataNode(firstImnt);
+              DataNode secondNode = new DataNode(secondImnt);
+
+              firstNode.setNext(secondNode);
+              secondNode.setPrev(firstNode);
+
+              firstNode.computeAcb();
+              secondNode.computeAcb();
+            })
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("Not yet supported event type: " + ET_ROC.name());
+  }
+
   private MarketDataProto.Instrument generateInstrument(
-      double qty, double price, MarketDataProto.Direction direction) {
+      double qty, double price, MarketDataProto.EventType eventType) {
     return MarketDataProto.Instrument.newBuilder()
         .setQty(qty)
-        .setDirection(direction)
+        .setEventType(eventType)
         .setTicker(
             MarketDataProto.Ticker.newBuilder()
                 .setName("test")
