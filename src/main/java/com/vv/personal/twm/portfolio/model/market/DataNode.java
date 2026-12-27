@@ -110,7 +110,7 @@ public class DataNode {
           "Marked node for imnt {} x {} as closed on {}",
           instrument.getTicker().getSymbol(),
           instrument.getAccountType(),
-          instrument.getTicker().getData(0).getDate());
+          getDate());
     }
 
     /* INCORRECT LOGIC
@@ -119,5 +119,9 @@ public class DataNode {
     totalAcb = Math.max(totalAcb, 0);
     double acbPerShare =
         runningQuantity > 0 ? totalAcb / runningQuantity : 0.0; // looks like position closure if 0 */
+  }
+
+  public int getDate() {
+    return instrument.getTicker().getData(0).getDate();
   }
 }
