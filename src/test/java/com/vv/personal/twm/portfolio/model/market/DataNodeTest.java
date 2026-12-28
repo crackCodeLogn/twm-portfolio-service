@@ -11,11 +11,16 @@ import static com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDat
 import static com.vv.personal.twm.portfolio.TestConstants.DELTA_PRECISION;
 import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_ROC_PER_SHARE;
 import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_ROC_TOTAL_AMOUNT;
+import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_SPINOFF_CHILD_TICKER;
+import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_SPINOFF_PCT_CHILD_ACB_PCT;
+import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_SPINOFF_PCT_CHILD_RATIO_QTY;
+import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_SPINOFF_PCT_PARENT_ACB_PCT;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDataProto;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import org.junit.jupiter.api.BeforeEach;
@@ -308,9 +313,22 @@ class DataNodeTest {
         .hasMessage("Failed to get minimal result back for acb compute of TEST.TO");
   }
 
-  // this will be resolved as i put in support for more event type processing
   @Test
-  void unsupportedEventType_SPINOFF_PCT() {
+  void illegalSpinOffPct_FirstNode() {
+    assertThatThrownBy(
+            () -> {
+              MarketDataProto.Instrument firstImnt =
+                  generateInstrument(10, 50.1, ET_SPINOFF_PCT); // this price is the price paid
+
+              DataNode firstNode = new DataNode(firstImnt);
+              firstNode.computeAcb(marketData);
+            })
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("Cannot have first node as non-buy");
+  }
+
+  @Test
+  void illegalSpinOffPct_MissingEssentialKeys_1() {
     assertThatThrownBy(
             () -> {
               MarketDataProto.Instrument firstImnt =
@@ -329,7 +347,600 @@ class DataNodeTest {
               secondNode.computeAcb(marketData);
             })
         .isInstanceOf(IllegalStateException.class)
-        .hasMessage("Failed to get minimal result back for acb compute of TEST.TO");
+        .hasMessage("Cannot process SpinOffPct with missing 4 keys in metadata map");
+  }
+
+  @Test
+  void illegalSpinOffPct_MissingEssentialKeys_2() {
+    assertThatThrownBy(
+            () -> {
+              MarketDataProto.Instrument firstImnt =
+                  generateInstrument(
+                      10, 50.1, MarketDataProto.EventType.ET_BUY); // this price is the price paid
+              MarketDataProto.Instrument secondImnt =
+                  generateInstrument(20, 100, ET_SPINOFF_PCT); // this price is the price paid
+              secondImnt = addMetadataMap(secondImnt, Map.of(KEY_SPINOFF_PCT_PARENT_ACB_PCT, ".9"));
+
+              DataNode firstNode = new DataNode(firstImnt);
+              DataNode secondNode = new DataNode(secondImnt);
+              firstNode.setNext(secondNode);
+              secondNode.setPrev(firstNode);
+
+              firstNode.computeAcb(marketData);
+              secondNode.computeAcb(marketData);
+            })
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("Cannot process SpinOffPct with missing 4 keys in metadata map");
+  }
+
+  @Test
+  void illegalSpinOffPct_MissingEssentialKeys_3() {
+    assertThatThrownBy(
+            () -> {
+              MarketDataProto.Instrument firstImnt =
+                  generateInstrument(
+                      10, 50.1, MarketDataProto.EventType.ET_BUY); // this price is the price paid
+              MarketDataProto.Instrument secondImnt =
+                  generateInstrument(20, 100, ET_SPINOFF_PCT); // this price is the price paid
+              secondImnt =
+                  addMetadataMap(secondImnt, Map.of(KEY_SPINOFF_PCT_PARENT_ACB_PCT, "a.9"));
+
+              DataNode firstNode = new DataNode(firstImnt);
+              DataNode secondNode = new DataNode(secondImnt);
+              firstNode.setNext(secondNode);
+              secondNode.setPrev(firstNode);
+
+              firstNode.computeAcb(marketData);
+              secondNode.computeAcb(marketData);
+            })
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("Cannot process SpinOffPct with missing 4 keys in metadata map");
+  }
+
+  @Test
+  void illegalSpinOffPct_MissingEssentialKeys_4() {
+    assertThatThrownBy(
+            () -> {
+              MarketDataProto.Instrument firstImnt =
+                  generateInstrument(
+                      10, 50.1, MarketDataProto.EventType.ET_BUY); // this price is the price paid
+              MarketDataProto.Instrument secondImnt =
+                  generateInstrument(20, 100, ET_SPINOFF_PCT); // this price is the price paid
+              secondImnt =
+                  addMetadataMap(
+                      secondImnt,
+                      Map.of(
+                          KEY_SPINOFF_PCT_PARENT_ACB_PCT,
+                          ".9",
+                          KEY_SPINOFF_PCT_CHILD_ACB_PCT,
+                          ".1"));
+
+              DataNode firstNode = new DataNode(firstImnt);
+              DataNode secondNode = new DataNode(secondImnt);
+              firstNode.setNext(secondNode);
+              secondNode.setPrev(firstNode);
+
+              firstNode.computeAcb(marketData);
+              secondNode.computeAcb(marketData);
+            })
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("Cannot process SpinOffPct with missing 4 keys in metadata map");
+  }
+
+  @Test
+  void illegalSpinOffPct_MissingEssentialKeys_5() {
+    assertThatThrownBy(
+            () -> {
+              MarketDataProto.Instrument firstImnt =
+                  generateInstrument(
+                      10, 50.1, MarketDataProto.EventType.ET_BUY); // this price is the price paid
+              MarketDataProto.Instrument secondImnt =
+                  generateInstrument(20, 100, ET_SPINOFF_PCT); // this price is the price paid
+              secondImnt =
+                  addMetadataMap(
+                      secondImnt,
+                      Map.of(
+                          KEY_SPINOFF_PCT_PARENT_ACB_PCT,
+                          ".9",
+                          KEY_SPINOFF_PCT_CHILD_ACB_PCT,
+                          ".s1"));
+
+              DataNode firstNode = new DataNode(firstImnt);
+              DataNode secondNode = new DataNode(secondImnt);
+              firstNode.setNext(secondNode);
+              secondNode.setPrev(firstNode);
+
+              firstNode.computeAcb(marketData);
+              secondNode.computeAcb(marketData);
+            })
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("Cannot process SpinOffPct with missing 4 keys in metadata map");
+  }
+
+  @Test
+  void illegalSpinOffPct_MissingEssentialKeys_6() {
+    assertThatThrownBy(
+            () -> {
+              MarketDataProto.Instrument firstImnt =
+                  generateInstrument(
+                      10, 50.1, MarketDataProto.EventType.ET_BUY); // this price is the price paid
+              MarketDataProto.Instrument secondImnt =
+                  generateInstrument(20, 100, ET_SPINOFF_PCT); // this price is the price paid
+              secondImnt =
+                  addMetadataMap(
+                      secondImnt,
+                      Map.of(
+                          KEY_SPINOFF_PCT_PARENT_ACB_PCT,
+                          ".9",
+                          KEY_SPINOFF_PCT_CHILD_ACB_PCT,
+                          ".1",
+                          KEY_SPINOFF_PCT_CHILD_RATIO_QTY,
+                          "c.333"));
+
+              DataNode firstNode = new DataNode(firstImnt);
+              DataNode secondNode = new DataNode(secondImnt);
+              firstNode.setNext(secondNode);
+              secondNode.setPrev(firstNode);
+
+              firstNode.computeAcb(marketData);
+              secondNode.computeAcb(marketData);
+            })
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("Cannot process SpinOffPct with missing 4 keys in metadata map");
+  }
+
+  @Test
+  void illegalSpinOffPct_MissingEssentialKeys_7_InvalidPctSum() {
+    assertThatThrownBy(
+            () -> {
+              MarketDataProto.Instrument firstImnt =
+                  generateInstrument(
+                      10, 50.1, MarketDataProto.EventType.ET_BUY); // this price is the price paid
+              MarketDataProto.Instrument secondImnt =
+                  generateInstrument(20, 100, ET_SPINOFF_PCT); // this price is the price paid
+              secondImnt =
+                  addMetadataMap(
+                      secondImnt,
+                      Map.of(
+                          KEY_SPINOFF_PCT_PARENT_ACB_PCT,
+                          ".9",
+                          KEY_SPINOFF_PCT_CHILD_ACB_PCT,
+                          ".101",
+                          KEY_SPINOFF_PCT_CHILD_RATIO_QTY,
+                          ".2",
+                          KEY_SPINOFF_CHILD_TICKER,
+                          "B.TO"));
+
+              DataNode firstNode = new DataNode(firstImnt);
+              DataNode secondNode = new DataNode(secondImnt);
+              firstNode.setNext(secondNode);
+              secondNode.setPrev(firstNode);
+
+              firstNode.computeAcb(marketData);
+              secondNode.computeAcb(marketData);
+            })
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage(
+            "Cannot process SpinOffPct with parent and child acb pct > 100.0 or individually negative");
+  }
+
+  @Test
+  void illegalSpinOffPct_MissingEssentialKeys_7_InvalidPct1() {
+    assertThatThrownBy(
+            () -> {
+              MarketDataProto.Instrument firstImnt =
+                  generateInstrument(
+                      10, 50.1, MarketDataProto.EventType.ET_BUY); // this price is the price paid
+              MarketDataProto.Instrument secondImnt =
+                  generateInstrument(20, 100, ET_SPINOFF_PCT); // this price is the price paid
+              secondImnt =
+                  addMetadataMap(
+                      secondImnt,
+                      Map.of(
+                          KEY_SPINOFF_PCT_PARENT_ACB_PCT,
+                          "-.1",
+                          KEY_SPINOFF_PCT_CHILD_ACB_PCT,
+                          ".101",
+                          KEY_SPINOFF_PCT_CHILD_RATIO_QTY,
+                          ".2",
+                          KEY_SPINOFF_CHILD_TICKER,
+                          "B.TO"));
+
+              DataNode firstNode = new DataNode(firstImnt);
+              DataNode secondNode = new DataNode(secondImnt);
+              firstNode.setNext(secondNode);
+              secondNode.setPrev(firstNode);
+
+              firstNode.computeAcb(marketData);
+              secondNode.computeAcb(marketData);
+            })
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage(
+            "Cannot process SpinOffPct with parent and child acb pct > 100.0 or individually negative");
+  }
+
+  @Test
+  void illegalSpinOffPct_MissingEssentialKeys_7_InvalidPct2() {
+    assertThatThrownBy(
+            () -> {
+              MarketDataProto.Instrument firstImnt =
+                  generateInstrument(
+                      10, 50.1, MarketDataProto.EventType.ET_BUY); // this price is the price paid
+              MarketDataProto.Instrument secondImnt =
+                  generateInstrument(20, 100, ET_SPINOFF_PCT); // this price is the price paid
+              secondImnt =
+                  addMetadataMap(
+                      secondImnt,
+                      Map.of(
+                          KEY_SPINOFF_PCT_PARENT_ACB_PCT,
+                          ".9",
+                          KEY_SPINOFF_PCT_CHILD_ACB_PCT,
+                          "-.2",
+                          KEY_SPINOFF_PCT_CHILD_RATIO_QTY,
+                          ".2",
+                          KEY_SPINOFF_CHILD_TICKER,
+                          "B.TO"));
+
+              DataNode firstNode = new DataNode(firstImnt);
+              DataNode secondNode = new DataNode(secondImnt);
+              firstNode.setNext(secondNode);
+              secondNode.setPrev(firstNode);
+
+              firstNode.computeAcb(marketData);
+              secondNode.computeAcb(marketData);
+            })
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage(
+            "Cannot process SpinOffPct with parent and child acb pct > 100.0 or individually negative");
+  }
+
+  @Test
+  void illegalSpinOffPct_MissingEssentialKeys_8_InvalidQty1() {
+    assertThatThrownBy(
+            () -> {
+              MarketDataProto.Instrument firstImnt =
+                  generateInstrument(
+                      10, 50.1, MarketDataProto.EventType.ET_BUY); // this price is the price paid
+              MarketDataProto.Instrument secondImnt =
+                  generateInstrument(20, 100, ET_SPINOFF_PCT); // this price is the price paid
+              secondImnt =
+                  addMetadataMap(
+                      secondImnt,
+                      Map.of(
+                          KEY_SPINOFF_PCT_PARENT_ACB_PCT,
+                          ".9",
+                          KEY_SPINOFF_PCT_CHILD_ACB_PCT,
+                          ".1",
+                          KEY_SPINOFF_PCT_CHILD_RATIO_QTY,
+                          "-.2",
+                          KEY_SPINOFF_CHILD_TICKER,
+                          "B.TO"));
+
+              DataNode firstNode = new DataNode(firstImnt);
+              DataNode secondNode = new DataNode(secondImnt);
+              firstNode.setNext(secondNode);
+              secondNode.setPrev(firstNode);
+
+              firstNode.computeAcb(marketData);
+              secondNode.computeAcb(marketData);
+            })
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("Cannot process SpinOffPct with child ratio qty being invalid");
+  }
+
+  @Test
+  void illegalSpinOffPct_MissingEssentialKeys_8_InvalidQty2() {
+    assertThatThrownBy(
+            () -> {
+              MarketDataProto.Instrument firstImnt =
+                  generateInstrument(
+                      10, 50.1, MarketDataProto.EventType.ET_BUY); // this price is the price paid
+              MarketDataProto.Instrument secondImnt =
+                  generateInstrument(20, 100, ET_SPINOFF_PCT); // this price is the price paid
+              secondImnt =
+                  addMetadataMap(
+                      secondImnt,
+                      Map.of(
+                          KEY_SPINOFF_PCT_PARENT_ACB_PCT,
+                          ".9",
+                          KEY_SPINOFF_PCT_CHILD_ACB_PCT,
+                          ".1",
+                          KEY_SPINOFF_PCT_CHILD_RATIO_QTY,
+                          "1.001",
+                          KEY_SPINOFF_CHILD_TICKER,
+                          "B.TO"));
+
+              DataNode firstNode = new DataNode(firstImnt);
+              DataNode secondNode = new DataNode(secondImnt);
+              firstNode.setNext(secondNode);
+              secondNode.setPrev(firstNode);
+
+              firstNode.computeAcb(marketData);
+              secondNode.computeAcb(marketData);
+            })
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("Cannot process SpinOffPct with child ratio qty being invalid");
+  }
+
+  @Test
+  void illegalSpinOffPct_MissingEssentialKeys_9() {
+    assertThatThrownBy(
+            () -> {
+              MarketDataProto.Instrument firstImnt =
+                  generateInstrument(
+                      10, 50.1, MarketDataProto.EventType.ET_BUY); // this price is the price paid
+              MarketDataProto.Instrument secondImnt =
+                  generateInstrument(20, 100, ET_SPINOFF_PCT); // this price is the price paid
+              secondImnt =
+                  addMetadataMap(
+                      secondImnt,
+                      Map.of(
+                          KEY_SPINOFF_PCT_PARENT_ACB_PCT,
+                          ".9",
+                          KEY_SPINOFF_PCT_CHILD_ACB_PCT,
+                          ".1",
+                          KEY_SPINOFF_PCT_CHILD_RATIO_QTY,
+                          ".2"));
+
+              DataNode firstNode = new DataNode(firstImnt);
+              DataNode secondNode = new DataNode(secondImnt);
+              firstNode.setNext(secondNode);
+              secondNode.setPrev(firstNode);
+
+              firstNode.computeAcb(marketData);
+              secondNode.computeAcb(marketData);
+            })
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("Cannot process SpinOffPct with missing 4 keys in metadata map");
+  }
+
+  @Test
+  void legalSpinOffPct_1() {
+    MarketDataProto.Instrument firstImnt =
+        generateInstrument(
+            10, 50.1, MarketDataProto.EventType.ET_BUY); // this price is the price paid
+    MarketDataProto.Instrument secondImnt =
+        generateInstrument(20, 100, ET_SPINOFF_PCT); // this price is the price paid
+    secondImnt =
+        addMetadataMap(
+            secondImnt,
+            Map.of(
+                KEY_SPINOFF_PCT_PARENT_ACB_PCT,
+                ".9",
+                KEY_SPINOFF_PCT_CHILD_ACB_PCT,
+                ".1",
+                KEY_SPINOFF_PCT_CHILD_RATIO_QTY,
+                ".2",
+                KEY_SPINOFF_CHILD_TICKER,
+                "B.TO"));
+
+    DataNode firstNode = new DataNode(firstImnt);
+    DataNode secondNode = new DataNode(secondImnt);
+    firstNode.setNext(secondNode);
+    secondNode.setPrev(firstNode);
+
+    firstNode.computeAcb(marketData);
+    secondNode.computeAcb(marketData);
+
+    System.out.println(marketData);
+    assertEquals(10, secondNode.getRunningQuantity(), DELTA_PRECISION); // qty doesn't change
+    assertEquals(45.09, secondNode.getAcb().getTotalAcb(), DELTA_PRECISION);
+    assertEquals(4.509, secondNode.getAcb().getAcbPerUnit(), DELTA_PRECISION);
+    assertThat(secondNode.getPnl()).isEmpty();
+    assertTrue(secondNode.getPnlSoldQty().isEmpty());
+
+    MarketDataProto.Instrument expectedChildImnt =
+        MarketDataProto.Instrument.newBuilder()
+            .setEventType(ET_DERIVED_BUY)
+            .setQty(2)
+            .setAccountType(MarketDataProto.AccountType.TFSA)
+            .setTicker(
+                MarketDataProto.Ticker.newBuilder()
+                    .setSymbol("B.TO")
+                    .addData(
+                        MarketDataProto.Value.newBuilder()
+                            .setDate(20240911)
+                            .setPrice(5.010000000000001) // fpe sin
+                            .build())
+                    .build())
+            .build();
+    assertThat(marketData.containsKey("B.TO")).isTrue();
+    assertThat(marketData.get("B.TO").containsKey(MarketDataProto.AccountType.TFSA)).isTrue();
+    assertThat(
+            marketData
+                .get("B.TO")
+                .get(MarketDataProto.AccountType.TFSA)
+                .getPendingBlockQueue()
+                .size())
+        .isEqualTo(1);
+    assertThat(
+            marketData
+                .get("B.TO")
+                .get(MarketDataProto.AccountType.TFSA)
+                .getPendingBlockQueue()
+                .peek()
+                .dataNode()
+                .getInstrument())
+        .isEqualTo(expectedChildImnt);
+  }
+
+  @Test
+  void legalSpinOffPct_2_DerivedChildAlreadyExisted() {
+    MarketDataProto.Instrument firstImnt =
+        generateInstrument(
+            10, 50.1, MarketDataProto.EventType.ET_BUY); // this price is the price paid
+    MarketDataProto.Instrument secondImnt =
+        generateInstrument(20, 100, ET_SPINOFF_PCT); // this price is the price paid
+    secondImnt =
+        addMetadataMap(
+            secondImnt,
+            Map.of(
+                KEY_SPINOFF_PCT_PARENT_ACB_PCT,
+                ".9",
+                KEY_SPINOFF_PCT_CHILD_ACB_PCT,
+                ".1",
+                KEY_SPINOFF_PCT_CHILD_RATIO_QTY,
+                ".2",
+                KEY_SPINOFF_CHILD_TICKER,
+                "B.TO"));
+
+    MarketDataProto.Instrument child2 =
+        generateInstrument(
+            20231227,
+            "B.TO",
+            2,
+            30.1,
+            MarketDataProto.EventType.ET_BUY); // this price is the price paid
+    // populating market data prior because reading BUY would have created this already - simulation
+    marketData
+        .compute("B.TO", (_, v) -> v == null ? new HashMap<>() : v)
+        .compute(MarketDataProto.AccountType.TFSA, (_, v) -> v == null ? new DataList() : v)
+        .offerBlock(child2);
+
+    DataNode firstNode = new DataNode(firstImnt);
+    DataNode secondNode = new DataNode(secondImnt);
+    firstNode.setNext(secondNode);
+    secondNode.setPrev(firstNode);
+
+    firstNode.computeAcb(marketData);
+    secondNode.computeAcb(marketData);
+
+    System.out.println(marketData);
+    assertEquals(10, secondNode.getRunningQuantity(), DELTA_PRECISION); // qty doesn't change
+    assertEquals(45.09, secondNode.getAcb().getTotalAcb(), DELTA_PRECISION);
+    assertEquals(4.509, secondNode.getAcb().getAcbPerUnit(), DELTA_PRECISION);
+    assertThat(secondNode.getPnl()).isEmpty();
+    assertTrue(secondNode.getPnlSoldQty().isEmpty());
+
+    assertThat(marketData.containsKey("B.TO")).isTrue();
+    assertThat(marketData.get("B.TO").containsKey(MarketDataProto.AccountType.TFSA)).isTrue();
+    assertThat(
+            marketData
+                .get("B.TO")
+                .get(MarketDataProto.AccountType.TFSA)
+                .getPendingBlockQueue()
+                .size())
+        .isEqualTo(2);
+    assertThat(
+            marketData
+                .get("B.TO")
+                .get(MarketDataProto.AccountType.TFSA)
+                .getPendingBlockQueue()
+                .peek() // cause peek would follow date order, and the derived would come before the
+                // BUY in this example
+                .dataNode()
+                .getInstrument())
+        .isEqualTo(child2);
+
+    MarketDataProto.Instrument expectedChildImnt =
+        MarketDataProto.Instrument.newBuilder()
+            .setEventType(ET_DERIVED_BUY)
+            .setQty(2)
+            .setAccountType(MarketDataProto.AccountType.TFSA)
+            .setTicker(
+                MarketDataProto.Ticker.newBuilder()
+                    .setSymbol("B.TO")
+                    .addData(
+                        MarketDataProto.Value.newBuilder()
+                            .setDate(20240911)
+                            .setPrice(5.010000000000001) // fpe sin
+                            .build())
+                    .build())
+            .build();
+    marketData.get("B.TO").get(MarketDataProto.AccountType.TFSA).getPendingBlockQueue().poll();
+    assertThat(
+            marketData
+                .get("B.TO")
+                .get(MarketDataProto.AccountType.TFSA)
+                .getPendingBlockQueue()
+                .peek()
+                .dataNode()
+                .getInstrument())
+        .isEqualTo(expectedChildImnt);
+  }
+
+  @Test
+  void legalSpinOffPct_2_DerivedChildBoughtMoreAfter() {
+    MarketDataProto.Instrument firstImnt =
+        generateInstrument(
+            10, 50.1, MarketDataProto.EventType.ET_BUY); // this price is the price paid
+    MarketDataProto.Instrument secondImnt =
+        generateInstrument(20, 100, ET_SPINOFF_PCT); // this price is the price paid
+    secondImnt =
+        addMetadataMap(
+            secondImnt,
+            Map.of(
+                KEY_SPINOFF_PCT_PARENT_ACB_PCT,
+                ".9",
+                KEY_SPINOFF_PCT_CHILD_ACB_PCT,
+                ".1",
+                KEY_SPINOFF_PCT_CHILD_RATIO_QTY,
+                ".2",
+                KEY_SPINOFF_CHILD_TICKER,
+                "B.TO"));
+
+    MarketDataProto.Instrument child2 =
+        generateInstrument(
+            20261227,
+            "B.TO",
+            2,
+            30.1,
+            MarketDataProto.EventType.ET_BUY); // this price is the price paid
+    // populating market data prior because reading BUY would have created this already - simulation
+    marketData
+        .compute("B.TO", (_, v) -> v == null ? new HashMap<>() : v)
+        .compute(MarketDataProto.AccountType.TFSA, (_, v) -> v == null ? new DataList() : v)
+        .offerBlock(child2);
+
+    DataNode firstNode = new DataNode(firstImnt);
+    DataNode secondNode = new DataNode(secondImnt);
+    firstNode.setNext(secondNode);
+    secondNode.setPrev(firstNode);
+
+    firstNode.computeAcb(marketData);
+    secondNode.computeAcb(marketData);
+
+    System.out.println(marketData);
+    assertEquals(10, secondNode.getRunningQuantity(), DELTA_PRECISION); // qty doesn't change
+    assertEquals(45.09, secondNode.getAcb().getTotalAcb(), DELTA_PRECISION);
+    assertEquals(4.509, secondNode.getAcb().getAcbPerUnit(), DELTA_PRECISION);
+    assertThat(secondNode.getPnl()).isEmpty();
+    assertTrue(secondNode.getPnlSoldQty().isEmpty());
+
+    MarketDataProto.Instrument expectedChildImnt =
+        MarketDataProto.Instrument.newBuilder()
+            .setEventType(ET_DERIVED_BUY)
+            .setQty(2)
+            .setAccountType(MarketDataProto.AccountType.TFSA)
+            .setTicker(
+                MarketDataProto.Ticker.newBuilder()
+                    .setSymbol("B.TO")
+                    .addData(
+                        MarketDataProto.Value.newBuilder()
+                            .setDate(20240911)
+                            .setPrice(5.010000000000001) // fpe sin
+                            .build())
+                    .build())
+            .build();
+    assertThat(marketData.containsKey("B.TO")).isTrue();
+    assertThat(marketData.get("B.TO").containsKey(MarketDataProto.AccountType.TFSA)).isTrue();
+    assertThat(
+            marketData
+                .get("B.TO")
+                .get(MarketDataProto.AccountType.TFSA)
+                .getPendingBlockQueue()
+                .size())
+        .isEqualTo(2);
+    assertThat(
+            marketData
+                .get("B.TO")
+                .get(MarketDataProto.AccountType.TFSA)
+                .getPendingBlockQueue()
+                .peek() // cause peek would follow date order, and the derived would come before the
+                // BUY in this example
+                .dataNode()
+                .getInstrument())
+        .isEqualTo(expectedChildImnt);
   }
 
   @Test
@@ -338,18 +949,9 @@ class DataNodeTest {
             () -> {
               MarketDataProto.Instrument firstImnt =
                   generateInstrument(10, 50.1, ET_ROC); // this price is the price paid
-              MarketDataProto.Instrument secondImnt =
-                  generateInstrument(20, 100, ET_ROC); // this price is the price paid
-              addMetadataMap(secondImnt, Map.of(KEY_ROC_PER_SHARE, "abc"));
 
               DataNode firstNode = new DataNode(firstImnt);
-              DataNode secondNode = new DataNode(secondImnt);
-
-              firstNode.setNext(secondNode);
-              secondNode.setPrev(firstNode);
-
               firstNode.computeAcb(marketData);
-              secondNode.computeAcb(marketData);
             })
         .isInstanceOf(IllegalStateException.class)
         .hasMessage("Cannot have first node as non-buy");
@@ -717,15 +1319,18 @@ class DataNodeTest {
 
   private MarketDataProto.Instrument generateInstrument(
       double qty, double price, MarketDataProto.EventType eventType) {
+    return generateInstrument(20240911, "TEST.TO", qty, price, eventType);
+  }
+
+  private MarketDataProto.Instrument generateInstrument(
+      int date, String symbol, double qty, double price, MarketDataProto.EventType eventType) {
     return MarketDataProto.Instrument.newBuilder()
         .setQty(qty)
         .setEventType(eventType)
         .setTicker(
             MarketDataProto.Ticker.newBuilder()
-                .setName("test")
-                .setSymbol("TEST.TO")
-                .addData(
-                    MarketDataProto.Value.newBuilder().setDate(20240911).setPrice(price).build())
+                .setSymbol(symbol)
+                .addData(MarketDataProto.Value.newBuilder().setDate(date).setPrice(price).build())
                 .build())
         .build();
   }

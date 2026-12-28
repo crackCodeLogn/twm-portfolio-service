@@ -14,6 +14,10 @@ public final class GlobalConstants {
   // corp action related
   public static final String KEY_ROC_TOTAL_AMOUNT = "ROC_TOTAL_AMOUNT";
   public static final String KEY_ROC_PER_SHARE = "ROC_PER_SHARE";
+  public static final String KEY_SPINOFF_PCT_PARENT_ACB_PCT = "SPCT_PARENT_ACB_PCT";
+  public static final String KEY_SPINOFF_PCT_CHILD_ACB_PCT = "SPCT_CHILD_ACB_PCT";
+  public static final String KEY_SPINOFF_PCT_CHILD_RATIO_QTY = "SPCT_CHILD_RATIO_QTY";
+  public static final String KEY_SPINOFF_CHILD_TICKER = "SPCT_CHILD_TICKER";
 
   private GlobalConstants() {}
 }

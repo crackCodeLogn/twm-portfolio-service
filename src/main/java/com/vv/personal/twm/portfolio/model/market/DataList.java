@@ -127,10 +127,11 @@ public class DataList {
   @Override
   public String toString() {
     return String.format(
-        "DataList [head=%s, tail=%s, blocks=%s]",
+        "DataList [head=%s, tail=%s, blocks=%s, pq_num=%d]",
         head == null ? null : Integer.toHexString(head.hashCode()),
         tail == null ? null : Integer.toHexString(tail.hashCode()),
-        blocks);
+        blocks,
+        pendingBlockQueue == null ? 0 : pendingBlockQueue.size());
   }
 
   @Deprecated

@@ -2,6 +2,10 @@ package com.vv.personal.twm.portfolio.model.market;
 
 import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_ROC_PER_SHARE;
 import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_ROC_TOTAL_AMOUNT;
+import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_SPINOFF_CHILD_TICKER;
+import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_SPINOFF_PCT_CHILD_ACB_PCT;
+import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_SPINOFF_PCT_CHILD_RATIO_QTY;
+import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_SPINOFF_PCT_PARENT_ACB_PCT;
 
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.Lists;
@@ -9,6 +13,7 @@ import com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDataProto;
 import com.vv.personal.twm.portfolio.constants.GlobalConstants;
 import com.vv.personal.twm.portfolio.util.DoubleMathUtil;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -16,6 +21,7 @@ import java.util.function.Function;
 import lombok.*;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.builder.ToStringBuilder;
+import org.apache.commons.lang3.math.NumberUtils;
 
 /**
  * Core to the {@link DataList} - holds real / synth block data of imnt
@@ -131,6 +137,97 @@ public class DataNode {
   private List<Double> computeSpinOffPct(
       Map<String, Map<MarketDataProto.AccountType, DataList>> marketData) {
     if (prev == null) throw new IllegalStateException("Cannot have first node as non-buy");
+    if (!instrument.getMetaDataMap().containsKey(KEY_SPINOFF_PCT_PARENT_ACB_PCT)
+        || !NumberUtils.isParsable(instrument.getMetaDataMap().get(KEY_SPINOFF_PCT_PARENT_ACB_PCT))
+        || !instrument.getMetaDataMap().containsKey(KEY_SPINOFF_PCT_CHILD_ACB_PCT)
+        || !NumberUtils.isParsable(instrument.getMetaDataMap().get(KEY_SPINOFF_PCT_CHILD_ACB_PCT))
+        || !instrument.getMetaDataMap().containsKey(KEY_SPINOFF_PCT_CHILD_RATIO_QTY)
+        || !NumberUtils.isParsable(instrument.getMetaDataMap().get(KEY_SPINOFF_PCT_CHILD_RATIO_QTY))
+        || !instrument.getMetaDataMap().containsKey(KEY_SPINOFF_CHILD_TICKER)) {
+      throw new IllegalStateException(
+          "Cannot process SpinOffPct with missing 4 keys in metadata map");
+    }
+
+    double parentAcbPct =
+        Double.parseDouble(instrument.getMetaDataMap().get(KEY_SPINOFF_PCT_PARENT_ACB_PCT));
+    double childAcbPct =
+        Double.parseDouble(instrument.getMetaDataMap().get(KEY_SPINOFF_PCT_CHILD_ACB_PCT));
+    if (DoubleMathUtil.gt(parentAcbPct + childAcbPct, 1.0)
+        || DoubleMathUtil.lt(parentAcbPct, 0.0)
+        || DoubleMathUtil.lt(childAcbPct, 0.0)) {
+      throw new IllegalStateException(
+          "Cannot process SpinOffPct with parent and child acb pct > 100.0 or individually negative");
+    }
+
+    double childRatioQty =
+        Double.parseDouble(instrument.getMetaDataMap().get(KEY_SPINOFF_PCT_CHILD_RATIO_QTY));
+    if (DoubleMathUtil.lt(childRatioQty, 0.0) || DoubleMathUtil.gt(childRatioQty, 1.0)) {
+      throw new IllegalStateException(
+          "Cannot process SpinOffPct with child ratio qty being invalid");
+    }
+
+    if (DoubleMathUtil.eq(prev.getRunningQuantity(), 0.0)) {
+      throw new IllegalStateException(
+          "Cannot process SpinOffPct because previous block has 0 as qty");
+    }
+
+    if (DoubleMathUtil.gt(runningQuantity, 0.0)) {
+      log.warn(
+          "Will be ignoring the quantity [{}] present in SPINOFF_PCT corp action event for {}",
+          runningQuantity,
+          getImntSymbol());
+    }
+    if (DoubleMathUtil.gt(getImntPrice(), 0.0)) {
+      log.warn(
+          "Will be ignoring the price [{}] present in SPINOFF_PCT corp action event for {}",
+          getImntPrice(),
+          getImntSymbol());
+    }
+
+    double qty, totalAcb, acbU;
+    List<Double> result = Lists.newArrayList(0.0, 0.0, 0.0);
+
+    try {
+      String childTickerSymbol = instrument.getMetaDataMap().get(KEY_SPINOFF_CHILD_TICKER);
+      // SPINOFF_PCT doesn't impact parent qty
+      qty = prev.getRunningQuantity();
+      double prevAcb = prev.getAcb().getTotalAcb();
+      double movedAcb = prevAcb * childAcbPct;
+      double childQty = qty * childRatioQty;
+
+      totalAcb = prevAcb - movedAcb;
+      acbU = totalAcb / qty;
+
+      // create derived child block and offer to marketData
+      MarketDataProto.Instrument childImnt =
+          MarketDataProto.Instrument.newBuilder()
+              .setQty(childQty)
+              .setTicker(
+                  MarketDataProto.Ticker.newBuilder()
+                      .setSymbol(childTickerSymbol)
+                      .addData(
+                          MarketDataProto.Value.newBuilder()
+                              .setDate(getDate())
+                              .setPrice(movedAcb)
+                              .build())
+                      .build())
+              .setAccountType(instrument.getAccountType())
+              .setEventType(MarketDataProto.EventType.ET_DERIVED_BUY)
+              .build();
+
+      marketData
+          .compute(childTickerSymbol, (_, v) -> v == null ? new HashMap<>() : v)
+          .compute(instrument.getAccountType(), (_, v) -> v == null ? new DataList() : v)
+          .offerBlock(childImnt);
+
+      result.set(0, totalAcb);
+      result.set(1, acbU);
+      result.set(2, qty);
+      return result;
+    } catch (Exception e) {
+      log.error("Failed during node imnt compute acb of ROC", e);
+    }
+
     return Collections.emptyList();
   }
 
