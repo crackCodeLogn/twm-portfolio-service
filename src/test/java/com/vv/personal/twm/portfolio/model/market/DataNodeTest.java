@@ -3,13 +3,19 @@ package com.vv.personal.twm.portfolio.model.market;
 import static com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDataProto.EventType.ET_DERIVED_BUY;
 import static com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDataProto.EventType.ET_MANUAL_DISPOSITION;
 import static com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDataProto.EventType.ET_ROC;
+import static com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDataProto.EventType.ET_SELL;
 import static com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDataProto.EventType.ET_SPINOFF_FMV;
 import static com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDataProto.EventType.ET_SPINOFF_PCT;
+import static com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDataProto.EventType.UNRECOGNIZED;
 import static com.vv.personal.twm.portfolio.TestConstants.DELTA_PRECISION;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDataProto;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -17,6 +23,12 @@ import org.junit.jupiter.api.Test;
  * @since 2024-09-11
  */
 class DataNodeTest {
+  private Map<String, Map<MarketDataProto.AccountType, DataList>> marketData;
+
+  @BeforeEach
+  public void setup() {
+    marketData = new ConcurrentHashMap<>();
+  }
 
   @Test
   public void firstDataNodeCreation() {
@@ -25,7 +37,9 @@ class DataNodeTest {
             10, 50.1, MarketDataProto.EventType.ET_BUY); // this price is the price paid
 
     DataNode dataNode = new DataNode(instrument);
-    dataNode.computeAcb();
+    dataNode.computeAcb(marketData);
+    System.out.println(dataNode);
+
     assertNull(dataNode.getPrev());
     assertNull(dataNode.getNext());
     assertNotNull(dataNode.getInstrument());
@@ -49,8 +63,8 @@ class DataNodeTest {
     firstNode.setNext(secondNode);
     secondNode.setPrev(firstNode);
 
-    firstNode.computeAcb();
-    secondNode.computeAcb();
+    firstNode.computeAcb(marketData);
+    secondNode.computeAcb(marketData);
 
     //    System.out.println(firstNode);
     assertEquals(10, firstNode.getRunningQuantity(), DELTA_PRECISION);
@@ -68,8 +82,7 @@ class DataNodeTest {
         generateInstrument(
             10, 50.1, MarketDataProto.EventType.ET_BUY); // this price is the price paid
     MarketDataProto.Instrument secondImnt =
-        generateInstrument(
-            20, 100, MarketDataProto.EventType.ET_BUY); // this price is the price paid
+        generateInstrument(20, 100, ET_DERIVED_BUY); // this price is the price paid
 
     DataNode firstNode = new DataNode(firstImnt);
     DataNode secondNode = new DataNode(secondImnt);
@@ -77,22 +90,137 @@ class DataNodeTest {
     firstNode.setNext(secondNode);
     secondNode.setPrev(firstNode);
 
-    firstNode.computeAcb();
+    firstNode.computeAcb(marketData);
     assertEquals(10, firstNode.getRunningQuantity(), DELTA_PRECISION);
     assertEquals(50.1, firstNode.getAcb().getTotalAcb(), DELTA_PRECISION);
     assertTrue(firstNode.getPnl().isEmpty());
 
-    secondNode.computeAcb();
+    secondNode.computeAcb(marketData);
     assertEquals(30, secondNode.getRunningQuantity(), DELTA_PRECISION);
     assertEquals(150.1, secondNode.getAcb().getTotalAcb(), DELTA_PRECISION);
     assertTrue(secondNode.getPnl().isEmpty());
 
-    firstNode.computeAcb();
+    assertThatThrownBy(() -> firstNode.computeAcb(marketData))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("acb already been computed once, cannot process twice");
+
+    assertThatThrownBy(() -> secondNode.computeAcb(marketData))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("acb already been computed once, cannot process twice");
+  }
+
+  @Test
+  public void illegalSells_1_ZeroQty() {
+    MarketDataProto.Instrument firstImnt =
+        generateInstrument(
+            10, 50.1, MarketDataProto.EventType.ET_BUY); // this price is the price paid
+    MarketDataProto.Instrument secondImnt =
+        generateInstrument(0, 100, ET_SELL); // this price is the price paid
+
+    DataNode firstNode = new DataNode(firstImnt);
+    DataNode secondNode = new DataNode(secondImnt);
+
+    firstNode.setNext(secondNode);
+    secondNode.setPrev(firstNode);
+
+    firstNode.computeAcb(marketData);
     assertEquals(10, firstNode.getRunningQuantity(), DELTA_PRECISION);
     assertEquals(50.1, firstNode.getAcb().getTotalAcb(), DELTA_PRECISION);
-    secondNode.computeAcb();
-    assertEquals(30, secondNode.getRunningQuantity(), DELTA_PRECISION);
-    assertEquals(150.1, secondNode.getAcb().getTotalAcb(), DELTA_PRECISION);
+    assertTrue(firstNode.getPnl().isEmpty());
+
+    assertThatThrownBy(() -> secondNode.computeAcb(marketData))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("Cannot sell negative or more shares than available");
+  }
+
+  @Test
+  public void illegalSells_2_NegativeQty() {
+    MarketDataProto.Instrument firstImnt =
+        generateInstrument(
+            10, 50.1, MarketDataProto.EventType.ET_BUY); // this price is the price paid
+    MarketDataProto.Instrument secondImnt =
+        generateInstrument(-10, 100, ET_SELL); // this price is the price paid
+
+    DataNode firstNode = new DataNode(firstImnt);
+    DataNode secondNode = new DataNode(secondImnt);
+
+    firstNode.setNext(secondNode);
+    secondNode.setPrev(firstNode);
+
+    firstNode.computeAcb(marketData);
+    assertEquals(10, firstNode.getRunningQuantity(), DELTA_PRECISION);
+    assertEquals(50.1, firstNode.getAcb().getTotalAcb(), DELTA_PRECISION);
+    assertTrue(firstNode.getPnl().isEmpty());
+
+    assertThatThrownBy(() -> secondNode.computeAcb(marketData))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("Cannot sell negative or more shares than available");
+  }
+
+  @Test
+  public void illegalSells_3_MoreQtyThanExisting() {
+    MarketDataProto.Instrument firstImnt =
+        generateInstrument(
+            10, 50.1, MarketDataProto.EventType.ET_BUY); // this price is the price paid
+    MarketDataProto.Instrument secondImnt =
+        generateInstrument(10.0001, 100, ET_SELL); // this price is the price paid
+
+    DataNode firstNode = new DataNode(firstImnt);
+    DataNode secondNode = new DataNode(secondImnt);
+
+    firstNode.setNext(secondNode);
+    secondNode.setPrev(firstNode);
+
+    firstNode.computeAcb(marketData);
+    assertEquals(10, firstNode.getRunningQuantity(), DELTA_PRECISION);
+    assertEquals(50.1, firstNode.getAcb().getTotalAcb(), DELTA_PRECISION);
+    assertTrue(firstNode.getPnl().isEmpty());
+
+    assertThatThrownBy(() -> secondNode.computeAcb(marketData))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("Cannot sell negative or more shares than available");
+  }
+
+  @Test
+  public void legalSells_ClosingPosition() {
+    MarketDataProto.Instrument firstBlock =
+        generateInstrument(
+            10.2, 50.1, MarketDataProto.EventType.ET_BUY); // this price is the price paid
+    MarketDataProto.Instrument secondBlock =
+        generateInstrument(
+            2.2, 55.5, MarketDataProto.EventType.ET_BUY); // this price is the price paid
+    MarketDataProto.Instrument thirdBlock =
+        generateInstrument(12.4, 200, ET_SELL); // this price is the price paid
+
+    DataNode firstNode = new DataNode(firstBlock);
+    DataNode secondNode = new DataNode(secondBlock);
+    DataNode thirdNode = new DataNode(thirdBlock);
+
+    firstNode.setNext(secondNode);
+    secondNode.setPrev(firstNode);
+    secondNode.setNext(thirdNode);
+    thirdNode.setPrev(secondNode);
+
+    firstNode.computeAcb(marketData);
+    assertEquals(10.2, firstNode.getRunningQuantity(), DELTA_PRECISION);
+    assertEquals(50.1, firstNode.getAcb().getTotalAcb(), DELTA_PRECISION);
+    assertTrue(firstNode.getPnl().isEmpty());
+    assertTrue(firstNode.getPnlSoldQty().isEmpty());
+
+    secondNode.computeAcb(marketData);
+    assertEquals(12.4, secondNode.getRunningQuantity(), DELTA_PRECISION);
+    assertEquals(105.6, secondNode.getAcb().getTotalAcb(), DELTA_PRECISION);
+    assertEquals(8.516129, secondNode.getAcb().getAcbPerUnit(), DELTA_PRECISION);
+    assertTrue(secondNode.getPnl().isEmpty());
+    assertTrue(secondNode.getPnlSoldQty().isEmpty());
+
+    thirdNode.computeAcb(marketData);
+    assertEquals(0.0, thirdNode.getRunningQuantity(), DELTA_PRECISION);
+    assertEquals(0.0, thirdNode.getAcb().getTotalAcb(), DELTA_PRECISION);
+    assertThat(thirdNode.getPnl()).isPresent();
+    assertEquals(94.4, thirdNode.getPnl().get(), DELTA_PRECISION);
+    assertThat(thirdNode.getPnlSoldQty()).isPresent();
+    assertEquals(12.4, thirdNode.getPnlSoldQty().get(), DELTA_PRECISION);
   }
 
   @Test
@@ -110,47 +238,22 @@ class DataNodeTest {
     firstNode.setNext(secondNode);
     secondNode.setPrev(firstNode);
 
-    firstNode.computeAcb();
+    firstNode.computeAcb(marketData);
     assertEquals(50.1, firstNode.getAcb().getTotalAcb(), DELTA_PRECISION);
     assertEquals(10, firstNode.getRunningQuantity(), DELTA_PRECISION);
     assertEquals(5.01, firstNode.getAcb().getAcbPerUnit(), DELTA_PRECISION);
     assertTrue(firstNode.getPnl().isEmpty());
 
-    secondNode.computeAcb();
+    secondNode.computeAcb(marketData);
     assertEquals(9, secondNode.getRunningQuantity(), DELTA_PRECISION);
     assertEquals(45.09, secondNode.getAcb().getTotalAcb(), DELTA_PRECISION);
     assertEquals(5.01, secondNode.getAcb().getAcbPerUnit(), DELTA_PRECISION);
     assertFalse(secondNode.getPnl().isEmpty());
     assertEquals(.99, secondNode.getPnl().get(), DELTA_PRECISION);
 
-    secondNode.computeAcb();
-    assertEquals(9, secondNode.getRunningQuantity(), DELTA_PRECISION);
-    assertEquals(45.09, secondNode.getAcb().getTotalAcb(), DELTA_PRECISION);
-    assertEquals(5.01, secondNode.getAcb().getAcbPerUnit(), DELTA_PRECISION);
-  }
-
-  // this will be resolved as i put in support for more event type processing
-  @Test
-  void unsupportedEventType_DERIVED_BUY() {
-    assertThatThrownBy(
-            () -> {
-              MarketDataProto.Instrument firstImnt =
-                  generateInstrument(
-                      10, 50.1, MarketDataProto.EventType.ET_BUY); // this price is the price paid
-              MarketDataProto.Instrument secondImnt =
-                  generateInstrument(20, 100, ET_DERIVED_BUY); // this price is the price paid
-
-              DataNode firstNode = new DataNode(firstImnt);
-              DataNode secondNode = new DataNode(secondImnt);
-
-              firstNode.setNext(secondNode);
-              secondNode.setPrev(firstNode);
-
-              firstNode.computeAcb();
-              secondNode.computeAcb();
-            })
+    assertThatThrownBy(() -> secondNode.computeAcb(marketData))
         .isInstanceOf(IllegalStateException.class)
-        .hasMessage("Not yet supported event type: " + ET_DERIVED_BUY.name());
+        .hasMessage("acb already been computed once, cannot process twice");
   }
 
   // this will be resolved as i put in support for more event type processing
@@ -171,11 +274,11 @@ class DataNodeTest {
               firstNode.setNext(secondNode);
               secondNode.setPrev(firstNode);
 
-              firstNode.computeAcb();
-              secondNode.computeAcb();
+              firstNode.computeAcb(marketData);
+              secondNode.computeAcb(marketData);
             })
-        .isInstanceOf(IllegalStateException.class)
-        .hasMessage("Not yet supported event type: " + ET_MANUAL_DISPOSITION.name());
+        .isInstanceOf(UnsupportedOperationException.class)
+        .hasMessage("Action not defined for event type: ET_MANUAL_DISPOSITION for imnt: TEST.TO");
   }
 
   // this will be resolved as i put in support for more event type processing
@@ -195,11 +298,11 @@ class DataNodeTest {
               firstNode.setNext(secondNode);
               secondNode.setPrev(firstNode);
 
-              firstNode.computeAcb();
-              secondNode.computeAcb();
+              firstNode.computeAcb(marketData);
+              secondNode.computeAcb(marketData);
             })
         .isInstanceOf(IllegalStateException.class)
-        .hasMessage("Not yet supported event type: " + ET_SPINOFF_FMV.name());
+        .hasMessage("Failed to get minimal result back for acb compute of TEST.TO");
   }
 
   // this will be resolved as i put in support for more event type processing
@@ -219,11 +322,11 @@ class DataNodeTest {
               firstNode.setNext(secondNode);
               secondNode.setPrev(firstNode);
 
-              firstNode.computeAcb();
-              secondNode.computeAcb();
+              firstNode.computeAcb(marketData);
+              secondNode.computeAcb(marketData);
             })
         .isInstanceOf(IllegalStateException.class)
-        .hasMessage("Not yet supported event type: " + ET_SPINOFF_PCT.name());
+        .hasMessage("Failed to get minimal result back for acb compute of TEST.TO");
   }
 
   // this will be resolved as i put in support for more event type processing
@@ -243,11 +346,35 @@ class DataNodeTest {
               firstNode.setNext(secondNode);
               secondNode.setPrev(firstNode);
 
-              firstNode.computeAcb();
-              secondNode.computeAcb();
+              firstNode.computeAcb(marketData);
+              secondNode.computeAcb(marketData);
             })
         .isInstanceOf(IllegalStateException.class)
-        .hasMessage("Not yet supported event type: " + ET_ROC.name());
+        .hasMessage("Failed to get minimal result back for acb compute of TEST.TO");
+  }
+
+  // this doesn't cover a new unknown event type, its the default UNRECOGNIZED one which proto gens
+  @Test
+  void unsupportedEventType_Unrecognized() {
+    assertThatThrownBy(
+            () -> {
+              MarketDataProto.Instrument firstImnt =
+                  generateInstrument(
+                      10, 50.1, MarketDataProto.EventType.ET_BUY); // this price is the price paid
+              MarketDataProto.Instrument secondImnt =
+                  generateInstrument(20, 100, UNRECOGNIZED); // this price is the price paid
+
+              DataNode firstNode = new DataNode(firstImnt);
+              DataNode secondNode = new DataNode(secondImnt);
+
+              firstNode.setNext(secondNode);
+              secondNode.setPrev(firstNode);
+
+              firstNode.computeAcb(marketData);
+              secondNode.computeAcb(marketData);
+            })
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("Can't get the number of an unknown enum value.");
   }
 
   private MarketDataProto.Instrument generateInstrument(
@@ -258,6 +385,7 @@ class DataNodeTest {
         .setTicker(
             MarketDataProto.Ticker.newBuilder()
                 .setName("test")
+                .setSymbol("TEST.TO")
                 .addData(
                     MarketDataProto.Value.newBuilder().setDate(20240911).setPrice(price).build())
                 .build())

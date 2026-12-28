@@ -17,7 +17,9 @@ import static org.mockito.ArgumentMatchers.any;
 import com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDataProto;
 import com.vv.personal.twm.portfolio.util.TestInstrument;
 import java.util.List;
+import java.util.Map;
 import java.util.PriorityQueue;
+import java.util.concurrent.ConcurrentHashMap;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -28,10 +30,12 @@ import org.junit.jupiter.api.Test;
 class DataListTest {
 
   private DataList dataList;
+  private Map<String, Map<MarketDataProto.AccountType, DataList>> marketData;
 
   @BeforeEach
   public void setup() {
     dataList = new DataList();
+    marketData = new ConcurrentHashMap<>();
   }
 
   @Test
@@ -61,7 +65,7 @@ class DataListTest {
             .build()
             .getInstrument());
     dataList.process();
-    dataList.computeAcb();
+    dataList.computeAcb(marketData);
 
     dataList.display();
 
@@ -106,7 +110,7 @@ class DataListTest {
             .build()
             .getInstrument());
     dataList.process();
-    dataList.computeAcb();
+    dataList.computeAcb(marketData);
 
     dataList.display();
 
@@ -164,7 +168,7 @@ class DataListTest {
         TestInstrument.builder().qty(10).price(90).date(20240920).build().getInstrument());
 
     dataList.process();
-    dataList.computeAcb();
+    dataList.computeAcb(marketData);
 
     dataList.display();
 
@@ -231,7 +235,7 @@ class DataListTest {
             .build()
             .getInstrument());
     dataList.process();
-    dataList.computeAcb();
+    dataList.computeAcb(marketData);
 
     dataList.display();
 
@@ -325,7 +329,7 @@ class DataListTest {
   void computeAcb_Fail_AcbCalcSwitchedOff() {
     dataList.setSwitchOffAcbCalc(true);
 
-    assertThatThrownBy(dataList::computeAcb)
+    assertThatThrownBy(() -> dataList.computeAcb(marketData))
         .isInstanceOf(IllegalStateException.class)
         .hasMessage(
             "Either acb compute is already done [true] or processing not yet done [true], cannot continue - illegal state");
@@ -333,7 +337,7 @@ class DataListTest {
 
   @Test
   void computeAcb_Fail_AcbCalcOnButProcessingNotOff_ThusNotReadyForAcb() {
-    assertThatThrownBy(dataList::computeAcb)
+    assertThatThrownBy(() -> dataList.computeAcb(marketData))
         .isInstanceOf(IllegalStateException.class)
         .hasMessage(
             "Either acb compute is already done [false] or processing not yet done [true], cannot continue - illegal state");
@@ -442,7 +446,7 @@ class DataListTest {
     dataList.process();
     assertThat(dataList.isSwitchOffProcessing()).isTrue();
 
-    dataList.computeAcb();
+    dataList.computeAcb(marketData);
     assertThat(dataList.isSwitchOffAcbCalc()).isTrue();
     assertThat(dataList.getPendingBlockQueue()).isNull();
     // tests the repeat call of process should fail
@@ -518,7 +522,7 @@ class DataListTest {
             .getInstrument());
 
     dataList.process();
-    dataList.computeAcb();
+    dataList.computeAcb(marketData);
 
     assertThat(dataList.getBlocks()).isEqualTo(3);
   }
