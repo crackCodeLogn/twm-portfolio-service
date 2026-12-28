@@ -11,5 +11,9 @@ public final class GlobalConstants {
   public static final String MARKET_DATA_CRDB_SERVICE_FEIGN_NAME = "twm-market-data-crdb-service";
   public static final String MARKET_DATA_PYTHON_ENGINE_FEIGN_NAME = "twm-market-data-engine";
 
+  // corp action related
+  public static final String KEY_ROC_TOTAL_AMOUNT = "ROC_TOTAL_AMOUNT";
+  public static final String KEY_ROC_PER_SHARE = "ROC_PER_SHARE";
+
   private GlobalConstants() {}
 }

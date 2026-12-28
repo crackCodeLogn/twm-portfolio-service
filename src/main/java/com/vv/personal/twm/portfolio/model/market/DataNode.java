@@ -1,8 +1,12 @@
 package com.vv.personal.twm.portfolio.model.market;
 
+import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_ROC_PER_SHARE;
+import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_ROC_TOTAL_AMOUNT;
+
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.Lists;
 import com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDataProto;
+import com.vv.personal.twm.portfolio.constants.GlobalConstants;
 import com.vv.personal.twm.portfolio.util.DoubleMathUtil;
 import java.util.Collections;
 import java.util.List;
@@ -58,7 +62,7 @@ public class DataNode {
             .put(MarketDataProto.EventType.ET_BUY, _ -> computeBuy())
             .put(MarketDataProto.EventType.ET_DERIVED_BUY, _ -> computeBuy())
             .put(MarketDataProto.EventType.ET_SELL, _ -> computeSell())
-            .put(MarketDataProto.EventType.ET_ROC, this::computeRoc)
+            .put(MarketDataProto.EventType.ET_ROC, _ -> computeRoc())
             .put(MarketDataProto.EventType.ET_SPINOFF_PCT, this::computeSpinOffPct)
             .put(MarketDataProto.EventType.ET_SPINOFF_FMV, this::computeSpinOffFmv)
             .build();
@@ -136,9 +140,62 @@ public class DataNode {
     return Collections.emptyList();
   }
 
-  private List<Double> computeRoc(
-      Map<String, Map<MarketDataProto.AccountType, DataList>> marketData) {
+  private List<Double> computeRoc() {
     if (prev == null) throw new IllegalStateException("Cannot have first node as non-buy");
+
+    double qty, totalAcb, acbU;
+    List<Double> result = Lists.newArrayList(0.0, 0.0, 0.0);
+
+    try {
+      // ROC doesn't impact qty, only acb lowering, thus pick qty from prev
+      if (DoubleMathUtil.gt(runningQuantity, 0.0)) {
+        log.warn(
+            "Will be ignoring the quantity [{}] present in ROC corp action event for {}",
+            runningQuantity,
+            getImntSymbol());
+      }
+      qty = prev.getRunningQuantity();
+
+      if (DoubleMathUtil.gt(getImntPrice(), 0.0)) {
+        log.warn(
+            "Will be ignoring the price [{}] present in ROC corp action event for {}",
+            getImntPrice(),
+            getImntSymbol());
+      }
+
+      double reduction;
+      if (instrument.getMetaDataMap().containsKey(KEY_ROC_TOTAL_AMOUNT)) {
+        reduction =
+            Double.parseDouble(
+                instrument.getMetaDataMap().get(GlobalConstants.KEY_ROC_TOTAL_AMOUNT));
+      } else if (instrument.getMetaDataMap().containsKey(KEY_ROC_PER_SHARE)) {
+        double rocPerShare =
+            Double.parseDouble(instrument.getMetaDataMap().get(GlobalConstants.KEY_ROC_PER_SHARE));
+        reduction = qty * rocPerShare;
+      } else {
+        throw new IllegalStateException(
+            "ROC corp action didn't have expected keys in metadata map");
+      }
+      totalAcb = prev.getAcb().getTotalAcb() - reduction;
+      if (DoubleMathUtil.lt(totalAcb, 0.0)) {
+        // special event, as ROC caused the total acb to go negative, therefore triggering a capital
+        // gain without actual selling
+        pnl = Optional.of(-1 * totalAcb);
+        totalAcb = 0.0; // clamp for future blocks
+        log.info("*** ROC triggered a negative total ACB, therefore capital gain of {}", pnl.get());
+      }
+      acbU = totalAcb / qty;
+
+      result.set(0, totalAcb);
+      result.set(1, acbU);
+      result.set(2, qty);
+      return result;
+    } catch (IllegalStateException e) {
+      throw e;
+    } catch (Exception e) {
+      log.error("Failed during node imnt compute acb of ROC", e);
+    }
+
     return Collections.emptyList();
   }
 
@@ -170,7 +227,7 @@ public class DataNode {
       result.set(2, qty);
       return result;
     } catch (Exception e) {
-      log.error("Failed during node imnt compute acb", e);
+      log.error("Failed during node imnt compute acb of BUY", e);
     }
     return Collections.emptyList();
   }
@@ -207,7 +264,7 @@ public class DataNode {
       result.set(2, qty);
       return result;
     } catch (Exception e) {
-      log.error("Failed during node imnt compute acb", e);
+      log.error("Failed during node imnt compute acb of SELL", e);
     }
     return Collections.emptyList();
   }

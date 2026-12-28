@@ -1,5 +1,6 @@
 package com.vv.personal.twm.portfolio.model.market;
 
+import static com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDataProto.EventType.ET_BUY;
 import static com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDataProto.EventType.ET_DERIVED_BUY;
 import static com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDataProto.EventType.ET_MANUAL_DISPOSITION;
 import static com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDataProto.EventType.ET_ROC;
@@ -8,6 +9,8 @@ import static com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDat
 import static com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDataProto.EventType.ET_SPINOFF_PCT;
 import static com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDataProto.EventType.UNRECOGNIZED;
 import static com.vv.personal.twm.portfolio.TestConstants.DELTA_PRECISION;
+import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_ROC_PER_SHARE;
+import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_ROC_TOTAL_AMOUNT;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.*;
@@ -329,9 +332,31 @@ class DataNodeTest {
         .hasMessage("Failed to get minimal result back for acb compute of TEST.TO");
   }
 
-  // this will be resolved as i put in support for more event type processing
   @Test
-  void unsupportedEventType_ROC() {
+  void illegalROC_FirstNode() {
+    assertThatThrownBy(
+            () -> {
+              MarketDataProto.Instrument firstImnt =
+                  generateInstrument(10, 50.1, ET_ROC); // this price is the price paid
+              MarketDataProto.Instrument secondImnt =
+                  generateInstrument(20, 100, ET_ROC); // this price is the price paid
+              addMetadataMap(secondImnt, Map.of(KEY_ROC_PER_SHARE, "abc"));
+
+              DataNode firstNode = new DataNode(firstImnt);
+              DataNode secondNode = new DataNode(secondImnt);
+
+              firstNode.setNext(secondNode);
+              secondNode.setPrev(firstNode);
+
+              firstNode.computeAcb(marketData);
+              secondNode.computeAcb(marketData);
+            })
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("Cannot have first node as non-buy");
+  }
+
+  @Test
+  void illegalROC_MissingRocKeysInMetadataMap() {
     assertThatThrownBy(
             () -> {
               MarketDataProto.Instrument firstImnt =
@@ -350,7 +375,320 @@ class DataNodeTest {
               secondNode.computeAcb(marketData);
             })
         .isInstanceOf(IllegalStateException.class)
+        .hasMessage("ROC corp action didn't have expected keys in metadata map");
+  }
+
+  @Test
+  void illegalROC_RocKeyPresentButInvalidValueInMetadataMap1() {
+    assertThatThrownBy(
+            () -> {
+              MarketDataProto.Instrument firstImnt =
+                  generateInstrument(
+                      10, 50.1, MarketDataProto.EventType.ET_BUY); // this price is the price paid
+              MarketDataProto.Instrument secondImnt =
+                  generateInstrument(20, 100, ET_ROC); // this price is the price paid
+              secondImnt = addMetadataMap(secondImnt, Map.of(KEY_ROC_TOTAL_AMOUNT, "abc"));
+
+              DataNode firstNode = new DataNode(firstImnt);
+              DataNode secondNode = new DataNode(secondImnt);
+
+              firstNode.setNext(secondNode);
+              secondNode.setPrev(firstNode);
+
+              firstNode.computeAcb(marketData);
+              secondNode.computeAcb(marketData);
+            })
+        .isInstanceOf(IllegalStateException.class)
         .hasMessage("Failed to get minimal result back for acb compute of TEST.TO");
+  }
+
+  @Test
+  void illegalROC_RocKeyPresentButInvalidValueInMetadataMap2() {
+    assertThatThrownBy(
+            () -> {
+              MarketDataProto.Instrument firstImnt =
+                  generateInstrument(
+                      10, 50.1, MarketDataProto.EventType.ET_BUY); // this price is the price paid
+              MarketDataProto.Instrument secondImnt =
+                  generateInstrument(20, 100, ET_ROC); // this price is the price paid
+              secondImnt = addMetadataMap(secondImnt, Map.of(KEY_ROC_PER_SHARE, "abc"));
+
+              DataNode firstNode = new DataNode(firstImnt);
+              DataNode secondNode = new DataNode(secondImnt);
+
+              firstNode.setNext(secondNode);
+              secondNode.setPrev(firstNode);
+
+              firstNode.computeAcb(marketData);
+              secondNode.computeAcb(marketData);
+            })
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("Failed to get minimal result back for acb compute of TEST.TO");
+  }
+
+  @Test
+  void legalROC_NoCapitalGainTriggered_RocKey1() {
+    MarketDataProto.Instrument firstImnt =
+        generateInstrument(
+            10, 50.1, MarketDataProto.EventType.ET_BUY); // this price is the price paid
+    MarketDataProto.Instrument secondImnt =
+        generateInstrument(0.01, 10, ET_ROC); // this price is the price paid
+    secondImnt = addMetadataMap(secondImnt, Map.of(KEY_ROC_TOTAL_AMOUNT, "12.0"));
+
+    DataNode firstNode = new DataNode(firstImnt);
+    DataNode secondNode = new DataNode(secondImnt);
+
+    firstNode.setNext(secondNode);
+    secondNode.setPrev(firstNode);
+
+    firstNode.computeAcb(marketData);
+    secondNode.computeAcb(marketData);
+    assertEquals(10, secondNode.getRunningQuantity(), DELTA_PRECISION);
+    assertEquals(38.1, secondNode.getAcb().getTotalAcb(), DELTA_PRECISION);
+    assertEquals(3.81, secondNode.getAcb().getAcbPerUnit(), DELTA_PRECISION);
+    assertThat(secondNode.getPnl()).isEmpty();
+    assertTrue(secondNode.getPnlSoldQty().isEmpty());
+  }
+
+  @Test
+  void legalROC_NoCapitalGainTriggered_RocKey2() {
+    MarketDataProto.Instrument firstImnt =
+        generateInstrument(
+            10, 50.1, MarketDataProto.EventType.ET_BUY); // this price is the price paid
+    MarketDataProto.Instrument secondImnt =
+        generateInstrument(0.01, 10, ET_ROC); // this price is the price paid
+    secondImnt = addMetadataMap(secondImnt, Map.of(KEY_ROC_PER_SHARE, "1.2")); // 1.2*10
+
+    DataNode firstNode = new DataNode(firstImnt);
+    DataNode secondNode = new DataNode(secondImnt);
+
+    firstNode.setNext(secondNode);
+    secondNode.setPrev(firstNode);
+
+    firstNode.computeAcb(marketData);
+    secondNode.computeAcb(marketData);
+    assertEquals(10, secondNode.getRunningQuantity(), DELTA_PRECISION);
+    assertEquals(38.1, secondNode.getAcb().getTotalAcb(), DELTA_PRECISION);
+    assertEquals(3.81, secondNode.getAcb().getAcbPerUnit(), DELTA_PRECISION);
+    assertThat(secondNode.getPnl()).isEmpty();
+    assertTrue(secondNode.getPnlSoldQty().isEmpty());
+  }
+
+  @Test
+  void legalROC_CapitalGainTriggered() {
+    MarketDataProto.Instrument firstImnt =
+        generateInstrument(
+            10, 50.1, MarketDataProto.EventType.ET_BUY); // this price is the price paid
+    MarketDataProto.Instrument secondImnt =
+        generateInstrument(0.01, 10, ET_ROC); // this price is the price paid
+    secondImnt = addMetadataMap(secondImnt, Map.of(KEY_ROC_TOTAL_AMOUNT, "100.0"));
+
+    DataNode firstNode = new DataNode(firstImnt);
+    DataNode secondNode = new DataNode(secondImnt);
+
+    firstNode.setNext(secondNode);
+    secondNode.setPrev(firstNode);
+
+    firstNode.computeAcb(marketData);
+    secondNode.computeAcb(marketData);
+    assertEquals(10, secondNode.getRunningQuantity(), DELTA_PRECISION);
+    assertEquals(0.0, secondNode.getAcb().getTotalAcb(), DELTA_PRECISION);
+    assertEquals(0.0, secondNode.getAcb().getAcbPerUnit(), DELTA_PRECISION);
+    assertThat(secondNode.getPnl()).isPresent();
+    assertEquals(49.9, secondNode.getPnl().get(), DELTA_PRECISION);
+    assertTrue(secondNode.getPnlSoldQty().isEmpty());
+  }
+
+  @Test
+  void legalROC_NoCapitalGainTriggered_RocKey1_ThenSoldAndBought() {
+    MarketDataProto.Instrument firstImnt =
+        generateInstrument(
+            10, 50.1, MarketDataProto.EventType.ET_BUY); // this price is the price paid
+    MarketDataProto.Instrument secondImnt =
+        generateInstrument(0.01, 10, ET_ROC); // this price is the price paid
+    secondImnt = addMetadataMap(secondImnt, Map.of(KEY_ROC_PER_SHARE, "1.2")); // 1.2*10
+    MarketDataProto.Instrument thirdImnt =
+        generateInstrument(5, 50.1, ET_SELL); // this price is the price paid
+    MarketDataProto.Instrument fourthImnt =
+        generateInstrument(2, 30, ET_BUY); // this price is the price paid
+
+    DataNode firstNode = new DataNode(firstImnt);
+    DataNode secondNode = new DataNode(secondImnt);
+    DataNode thirdNode = new DataNode(thirdImnt);
+    DataNode fourthNode = new DataNode(fourthImnt);
+
+    firstNode.setNext(secondNode);
+    secondNode.setPrev(firstNode);
+    secondNode.setNext(thirdNode);
+    thirdNode.setPrev(secondNode);
+    thirdNode.setNext(fourthNode);
+    fourthNode.setPrev(thirdNode);
+
+    firstNode.computeAcb(marketData);
+    secondNode.computeAcb(marketData);
+    thirdNode.computeAcb(marketData);
+    fourthNode.computeAcb(marketData);
+
+    assertEquals(10, secondNode.getRunningQuantity(), DELTA_PRECISION);
+    assertEquals(38.1, secondNode.getAcb().getTotalAcb(), DELTA_PRECISION);
+    assertEquals(3.81, secondNode.getAcb().getAcbPerUnit(), DELTA_PRECISION);
+    assertThat(secondNode.getPnl()).isEmpty();
+    assertTrue(secondNode.getPnlSoldQty().isEmpty());
+
+    assertEquals(5.0, thirdNode.getRunningQuantity(), DELTA_PRECISION);
+    assertEquals(19.05, thirdNode.getAcb().getTotalAcb(), DELTA_PRECISION);
+    assertEquals(3.81, thirdNode.getAcb().getAcbPerUnit(), DELTA_PRECISION); // same as 2nd
+    assertThat(thirdNode.getPnl()).isPresent();
+    assertEquals(31.05, thirdNode.getPnl().get(), DELTA_PRECISION);
+    assertTrue(thirdNode.getPnlSoldQty().isPresent());
+    assertEquals(5.0, thirdNode.getPnlSoldQty().get(), DELTA_PRECISION);
+    assertThat(thirdNode.isClosingPositionNode()).isFalse();
+
+    assertEquals(7.0, fourthNode.getRunningQuantity(), DELTA_PRECISION);
+    assertEquals(49.05, fourthNode.getAcb().getTotalAcb(), DELTA_PRECISION);
+    assertEquals(7.007142, fourthNode.getAcb().getAcbPerUnit(), DELTA_PRECISION);
+    assertThat(fourthNode.getPnl()).isEmpty();
+    assertTrue(fourthNode.getPnlSoldQty().isEmpty());
+    assertThat(fourthNode.isClosingPositionNode()).isFalse();
+  }
+
+  @Test
+  void legalROC_CapitalGainTriggered_ThenSold() {
+    MarketDataProto.Instrument firstImnt =
+        generateInstrument(
+            10, 50.1, MarketDataProto.EventType.ET_BUY); // this price is the price paid
+    MarketDataProto.Instrument secondImnt =
+        generateInstrument(0.01, 10, ET_ROC); // this price is the price paid
+    secondImnt = addMetadataMap(secondImnt, Map.of(KEY_ROC_TOTAL_AMOUNT, "100.0"));
+    MarketDataProto.Instrument thirdImnt =
+        generateInstrument(5, 50.1, ET_SELL); // this price is the price paid
+
+    DataNode firstNode = new DataNode(firstImnt);
+    DataNode secondNode = new DataNode(secondImnt);
+    DataNode thirdNode = new DataNode(thirdImnt);
+
+    firstNode.setNext(secondNode);
+    secondNode.setPrev(firstNode);
+    secondNode.setNext(thirdNode);
+    thirdNode.setPrev(secondNode);
+
+    firstNode.computeAcb(marketData);
+    secondNode.computeAcb(marketData);
+    thirdNode.computeAcb(marketData);
+
+    assertEquals(10, secondNode.getRunningQuantity(), DELTA_PRECISION);
+    assertEquals(0.0, secondNode.getAcb().getTotalAcb(), DELTA_PRECISION);
+    assertEquals(0.0, secondNode.getAcb().getAcbPerUnit(), DELTA_PRECISION);
+    assertThat(secondNode.getPnl()).isPresent();
+    assertEquals(49.9, secondNode.getPnl().get(), DELTA_PRECISION);
+    assertTrue(secondNode.getPnlSoldQty().isEmpty());
+    assertThat(secondNode.isClosingPositionNode()).isFalse();
+
+    assertEquals(5.0, thirdNode.getRunningQuantity(), DELTA_PRECISION);
+    assertEquals(0.0, thirdNode.getAcb().getTotalAcb(), DELTA_PRECISION);
+    assertEquals(0.0, thirdNode.getAcb().getAcbPerUnit(), DELTA_PRECISION);
+    assertThat(thirdNode.getPnl()).isPresent();
+    assertEquals(50.1, thirdNode.getPnl().get(), DELTA_PRECISION);
+    assertTrue(thirdNode.getPnlSoldQty().isPresent());
+    assertEquals(5.0, thirdNode.getPnlSoldQty().get(), DELTA_PRECISION);
+    assertThat(thirdNode.isClosingPositionNode()).isFalse();
+  }
+
+  @Test
+  void legalROC_CapitalGainTriggered_ThenSoldAndBought() {
+    MarketDataProto.Instrument firstImnt =
+        generateInstrument(
+            10, 50.1, MarketDataProto.EventType.ET_BUY); // this price is the price paid
+    MarketDataProto.Instrument secondImnt =
+        generateInstrument(0.01, 10, ET_ROC); // this price is the price paid
+    secondImnt = addMetadataMap(secondImnt, Map.of(KEY_ROC_TOTAL_AMOUNT, "100.0"));
+    MarketDataProto.Instrument thirdImnt =
+        generateInstrument(5, 50.1, ET_SELL); // this price is the price paid
+    MarketDataProto.Instrument fourthImnt =
+        generateInstrument(2, 30, ET_BUY); // this price is the price paid
+
+    DataNode firstNode = new DataNode(firstImnt);
+    DataNode secondNode = new DataNode(secondImnt);
+    DataNode thirdNode = new DataNode(thirdImnt);
+    DataNode fourthNode = new DataNode(fourthImnt);
+
+    firstNode.setNext(secondNode);
+    secondNode.setPrev(firstNode);
+    secondNode.setNext(thirdNode);
+    thirdNode.setPrev(secondNode);
+    thirdNode.setNext(fourthNode);
+    fourthNode.setPrev(thirdNode);
+
+    firstNode.computeAcb(marketData);
+    secondNode.computeAcb(marketData);
+    thirdNode.computeAcb(marketData);
+    fourthNode.computeAcb(marketData);
+
+    assertEquals(10, secondNode.getRunningQuantity(), DELTA_PRECISION);
+    assertEquals(0.0, secondNode.getAcb().getTotalAcb(), DELTA_PRECISION);
+    assertEquals(0.0, secondNode.getAcb().getAcbPerUnit(), DELTA_PRECISION);
+    assertThat(secondNode.getPnl()).isPresent();
+    assertEquals(49.9, secondNode.getPnl().get(), DELTA_PRECISION);
+    assertTrue(secondNode.getPnlSoldQty().isEmpty());
+    assertThat(secondNode.isClosingPositionNode()).isFalse();
+
+    assertEquals(5.0, thirdNode.getRunningQuantity(), DELTA_PRECISION);
+    assertEquals(0.0, thirdNode.getAcb().getTotalAcb(), DELTA_PRECISION);
+    assertEquals(0.0, thirdNode.getAcb().getAcbPerUnit(), DELTA_PRECISION);
+    assertThat(thirdNode.getPnl()).isPresent();
+    assertEquals(50.1, thirdNode.getPnl().get(), DELTA_PRECISION);
+    assertTrue(thirdNode.getPnlSoldQty().isPresent());
+    assertEquals(5.0, thirdNode.getPnlSoldQty().get(), DELTA_PRECISION);
+    assertThat(thirdNode.isClosingPositionNode()).isFalse();
+
+    assertEquals(7.0, fourthNode.getRunningQuantity(), DELTA_PRECISION);
+    assertEquals(30.0, fourthNode.getAcb().getTotalAcb(), DELTA_PRECISION);
+    assertEquals(4.285714, fourthNode.getAcb().getAcbPerUnit(), DELTA_PRECISION);
+    assertThat(fourthNode.getPnl()).isEmpty();
+    assertTrue(fourthNode.getPnlSoldQty().isEmpty());
+    assertThat(fourthNode.isClosingPositionNode()).isFalse();
+  }
+
+  @Test
+  void legalROC_CapitalGainTriggered_ThenSoldOff() {
+    MarketDataProto.Instrument firstImnt =
+        generateInstrument(
+            10, 50.1, MarketDataProto.EventType.ET_BUY); // this price is the price paid
+    MarketDataProto.Instrument secondImnt =
+        generateInstrument(0.01, 10, ET_ROC); // this price is the price paid
+    secondImnt = addMetadataMap(secondImnt, Map.of(KEY_ROC_TOTAL_AMOUNT, "100.0"));
+    MarketDataProto.Instrument thirdImnt =
+        generateInstrument(10, 50.1, ET_SELL); // this price is the price paid
+
+    DataNode firstNode = new DataNode(firstImnt);
+    DataNode secondNode = new DataNode(secondImnt);
+    DataNode thirdNode = new DataNode(thirdImnt);
+
+    firstNode.setNext(secondNode);
+    secondNode.setPrev(firstNode);
+    secondNode.setNext(thirdNode);
+    thirdNode.setPrev(secondNode);
+
+    firstNode.computeAcb(marketData);
+    secondNode.computeAcb(marketData);
+    thirdNode.computeAcb(marketData);
+
+    assertEquals(10, secondNode.getRunningQuantity(), DELTA_PRECISION);
+    assertEquals(0.0, secondNode.getAcb().getTotalAcb(), DELTA_PRECISION);
+    assertEquals(0.0, secondNode.getAcb().getAcbPerUnit(), DELTA_PRECISION);
+    assertThat(secondNode.getPnl()).isPresent();
+    assertEquals(49.9, secondNode.getPnl().get(), DELTA_PRECISION);
+    assertTrue(secondNode.getPnlSoldQty().isEmpty());
+    assertThat(secondNode.isClosingPositionNode()).isFalse();
+
+    assertEquals(0.0, thirdNode.getRunningQuantity(), DELTA_PRECISION);
+    assertEquals(0.0, thirdNode.getAcb().getTotalAcb(), DELTA_PRECISION);
+    assertEquals(0.0, thirdNode.getAcb().getAcbPerUnit(), DELTA_PRECISION);
+    assertThat(thirdNode.getPnl()).isPresent();
+    assertEquals(50.1, thirdNode.getPnl().get(), DELTA_PRECISION);
+    assertTrue(thirdNode.getPnlSoldQty().isPresent());
+    assertEquals(10.0, thirdNode.getPnlSoldQty().get(), DELTA_PRECISION);
+    assertThat(thirdNode.isClosingPositionNode()).isTrue();
   }
 
   // this doesn't cover a new unknown event type, its the default UNRECOGNIZED one which proto gens
@@ -389,6 +727,14 @@ class DataNodeTest {
                 .addData(
                     MarketDataProto.Value.newBuilder().setDate(20240911).setPrice(price).build())
                 .build())
+        .build();
+  }
+
+  private MarketDataProto.Instrument addMetadataMap(
+      MarketDataProto.Instrument instrument, Map<String, String> map) {
+    return MarketDataProto.Instrument.newBuilder()
+        .mergeFrom(instrument)
+        .putAllMetaData(map)
         .build();
   }
 }
