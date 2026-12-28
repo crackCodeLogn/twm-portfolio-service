@@ -5,7 +5,6 @@ import static com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDat
 import static com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDataProto.EventType.ET_MANUAL_DISPOSITION;
 import static com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDataProto.EventType.ET_ROC;
 import static com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDataProto.EventType.ET_SELL;
-import static com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDataProto.EventType.ET_SPINOFF_FMV;
 import static com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDataProto.EventType.ET_SPINOFF_PCT;
 import static com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDataProto.EventType.UNRECOGNIZED;
 import static com.vv.personal.twm.portfolio.TestConstants.DELTA_PRECISION;
@@ -89,8 +88,7 @@ class DataNodeTest {
     MarketDataProto.Instrument firstImnt =
         generateInstrument(
             10, 50.1, MarketDataProto.EventType.ET_BUY); // this price is the price paid
-    MarketDataProto.Instrument secondImnt =
-        generateInstrument(20, 100, ET_DERIVED_BUY); // this price is the price paid
+    MarketDataProto.Instrument secondImnt = generateInstrument(20, 100, ET_BUY);
 
     DataNode firstNode = new DataNode(firstImnt);
     DataNode secondNode = new DataNode(secondImnt);
@@ -289,28 +287,42 @@ class DataNodeTest {
         .hasMessage("Action not defined for event type: ET_MANUAL_DISPOSITION for imnt: TEST.TO");
   }
 
-  // this will be resolved as i put in support for more event type processing
   @Test
-  void unsupportedEventType_SPINOFF_FMV() {
-    assertThatThrownBy(
-            () -> {
-              MarketDataProto.Instrument firstImnt =
-                  generateInstrument(
-                      10, 50.1, MarketDataProto.EventType.ET_BUY); // this price is the price paid
-              MarketDataProto.Instrument secondImnt =
-                  generateInstrument(20, 100, ET_SPINOFF_FMV); // this price is the price paid
+  void legalDerivedBuy_1_FirstNode() {
+    MarketDataProto.Instrument firstImnt =
+        generateInstrument(10, 50.1, ET_DERIVED_BUY); // this price is the price paid
 
-              DataNode firstNode = new DataNode(firstImnt);
-              DataNode secondNode = new DataNode(secondImnt);
+    DataNode firstNode = new DataNode(firstImnt);
+    firstNode.computeAcb(marketData);
 
-              firstNode.setNext(secondNode);
-              secondNode.setPrev(firstNode);
+    assertEquals(10, firstNode.getRunningQuantity(), DELTA_PRECISION); // qty doesn't change
+    assertEquals(50.1, firstNode.getAcb().getTotalAcb(), DELTA_PRECISION);
+    assertEquals(5.01, firstNode.getAcb().getAcbPerUnit(), DELTA_PRECISION);
+    assertThat(firstNode.getPnl()).isEmpty();
+    assertTrue(firstNode.getPnlSoldQty().isEmpty());
+  }
 
-              firstNode.computeAcb(marketData);
-              secondNode.computeAcb(marketData);
-            })
-        .isInstanceOf(IllegalStateException.class)
-        .hasMessage("Failed to get minimal result back for acb compute of TEST.TO");
+  @Test
+  void legalDerivedBuy_2_SecondNode() {
+    MarketDataProto.Instrument firstImnt =
+        generateInstrument(
+            10, 50.1, MarketDataProto.EventType.ET_BUY); // this price is the price paid
+    MarketDataProto.Instrument secondImnt =
+        generateInstrument(2, 10, ET_DERIVED_BUY); // this price is the price paid
+
+    DataNode firstNode = new DataNode(firstImnt);
+    DataNode secondNode = new DataNode(secondImnt);
+
+    firstNode.setNext(secondNode);
+    secondNode.setPrev(firstNode);
+
+    firstNode.computeAcb(marketData);
+    secondNode.computeAcb(marketData);
+    assertEquals(12, secondNode.getRunningQuantity(), DELTA_PRECISION);
+    assertEquals(60.1, secondNode.getAcb().getTotalAcb(), DELTA_PRECISION);
+    assertEquals(5.008333, secondNode.getAcb().getAcbPerUnit(), DELTA_PRECISION);
+    assertThat(secondNode.getPnl()).isEmpty();
+    assertTrue(secondNode.getPnlSoldQty().isEmpty());
   }
 
   @Test

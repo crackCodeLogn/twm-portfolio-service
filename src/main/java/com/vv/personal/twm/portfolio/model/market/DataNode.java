@@ -66,7 +66,7 @@ public class DataNode {
                 Function<Map<String, Map<MarketDataProto.AccountType, DataList>>, List<Double>>>
                 builder()
             .put(MarketDataProto.EventType.ET_BUY, _ -> computeBuy())
-            .put(MarketDataProto.EventType.ET_DERIVED_BUY, _ -> computeBuy())
+            .put(MarketDataProto.EventType.ET_DERIVED_BUY, _ -> computeDerivedBuy())
             .put(MarketDataProto.EventType.ET_SELL, _ -> computeSell())
             .put(MarketDataProto.EventType.ET_ROC, _ -> computeRoc())
             .put(MarketDataProto.EventType.ET_SPINOFF_PCT, this::computeSpinOffPct)
@@ -294,6 +294,10 @@ public class DataNode {
     }
 
     return Collections.emptyList();
+  }
+
+  private List<Double> computeDerivedBuy() {
+    return computeBuy();
   }
 
   private List<Double> computeBuy() {
