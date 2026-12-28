@@ -1,4 +1,4 @@
-package com.vv.personal.twm.portfolio.util;
+package com.vv.personal.twm.portfolio.util.math;
 
 /**
  * @author Vivek

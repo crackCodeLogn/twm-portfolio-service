@@ -13,7 +13,7 @@ import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.Lists;
 import com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDataProto;
 import com.vv.personal.twm.portfolio.constants.GlobalConstants;
-import com.vv.personal.twm.portfolio.util.DoubleMathUtil;
+import com.vv.personal.twm.portfolio.util.math.DoubleMathUtil;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -119,7 +119,7 @@ public class DataNode {
     runningQuantity = result.get(2);
 
     acb = ACB.builder().totalAcb(totalAcb).acbPerUnit(acbU).build();
-    if (runningQuantity == 0.0 && next == null) {
+    if (next == null && DoubleMathUtil.eq(runningQuantity, 0.0)) {
       setClosingPositionNode(true);
       log.info(
           "Marked node for imnt {} x {} as closed on {}",
