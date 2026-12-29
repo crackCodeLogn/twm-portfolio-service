@@ -1,13 +1,13 @@
 package com.vv.personal.twm.portfolio.model.market;
 
+import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_CHILD_ACB_PCT;
+import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_CHILD_RATIO_QTY;
+import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_CHILD_TICKER;
+import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_FMV_PER_CHILD;
+import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_PARENT_ACB_PCT;
+import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_REDUCES_PARENT_ACB;
 import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_ROC_PER_SHARE;
 import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_ROC_TOTAL_AMOUNT;
-import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_SPINOFF_CHILD_RATIO_QTY;
-import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_SPINOFF_CHILD_TICKER;
-import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_SPINOFF_FMV_CHILD_PER;
-import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_SPINOFF_FMV_PARENT_ACB_REDUCES;
-import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_SPINOFF_PCT_CHILD_ACB_PCT;
-import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_SPINOFF_PCT_PARENT_ACB_PCT;
 
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.Lists;
@@ -140,21 +140,19 @@ public class DataNode {
   private List<Double> computeSpinOffPct(
       Map<String, Map<MarketDataProto.AccountType, DataList>> marketData) {
     if (prev == null) throw new IllegalStateException("Cannot have first node as non-buy");
-    if (!instrument.getMetaDataMap().containsKey(KEY_SPINOFF_PCT_PARENT_ACB_PCT)
-        || !NumberUtils.isParsable(instrument.getMetaDataMap().get(KEY_SPINOFF_PCT_PARENT_ACB_PCT))
-        || !instrument.getMetaDataMap().containsKey(KEY_SPINOFF_PCT_CHILD_ACB_PCT)
-        || !NumberUtils.isParsable(instrument.getMetaDataMap().get(KEY_SPINOFF_PCT_CHILD_ACB_PCT))
-        || !instrument.getMetaDataMap().containsKey(KEY_SPINOFF_CHILD_RATIO_QTY)
-        || !NumberUtils.isParsable(instrument.getMetaDataMap().get(KEY_SPINOFF_CHILD_RATIO_QTY))
-        || !instrument.getMetaDataMap().containsKey(KEY_SPINOFF_CHILD_TICKER)) {
+    if (!instrument.getMetaDataMap().containsKey(KEY_PARENT_ACB_PCT)
+        || !NumberUtils.isParsable(instrument.getMetaDataMap().get(KEY_PARENT_ACB_PCT))
+        || !instrument.getMetaDataMap().containsKey(KEY_CHILD_ACB_PCT)
+        || !NumberUtils.isParsable(instrument.getMetaDataMap().get(KEY_CHILD_ACB_PCT))
+        || !instrument.getMetaDataMap().containsKey(KEY_CHILD_RATIO_QTY)
+        || !NumberUtils.isParsable(instrument.getMetaDataMap().get(KEY_CHILD_RATIO_QTY))
+        || !instrument.getMetaDataMap().containsKey(KEY_CHILD_TICKER)) {
       throw new IllegalStateException(
           "Cannot process SpinOffPct with missing 4 keys in metadata map");
     }
 
-    double parentAcbPct =
-        Double.parseDouble(instrument.getMetaDataMap().get(KEY_SPINOFF_PCT_PARENT_ACB_PCT));
-    double childAcbPct =
-        Double.parseDouble(instrument.getMetaDataMap().get(KEY_SPINOFF_PCT_CHILD_ACB_PCT));
+    double parentAcbPct = Double.parseDouble(instrument.getMetaDataMap().get(KEY_PARENT_ACB_PCT));
+    double childAcbPct = Double.parseDouble(instrument.getMetaDataMap().get(KEY_CHILD_ACB_PCT));
     if (DoubleMathUtil.gt(parentAcbPct + childAcbPct, 1.0)
         || DoubleMathUtil.lt(parentAcbPct, 0.0)
         || DoubleMathUtil.lt(childAcbPct, 0.0)) {
@@ -162,8 +160,7 @@ public class DataNode {
           "Cannot process SpinOffPct with parent and child acb pct > 100.0 or individually negative");
     }
 
-    double childRatioQty =
-        Double.parseDouble(instrument.getMetaDataMap().get(KEY_SPINOFF_CHILD_RATIO_QTY));
+    double childRatioQty = Double.parseDouble(instrument.getMetaDataMap().get(KEY_CHILD_RATIO_QTY));
     if (DoubleMathUtil.lt(childRatioQty, 0.0) || DoubleMathUtil.gt(childRatioQty, 1.0)) {
       throw new IllegalStateException(
           "Cannot process SpinOffPct with child ratio qty being invalid");
@@ -191,7 +188,7 @@ public class DataNode {
     List<Double> result = Lists.newArrayList(0.0, 0.0, 0.0);
 
     try {
-      String childTickerSymbol = instrument.getMetaDataMap().get(KEY_SPINOFF_CHILD_TICKER);
+      String childTickerSymbol = instrument.getMetaDataMap().get(KEY_CHILD_TICKER);
       // SPINOFF_PCT doesn't impact parent qty
       qty = prev.getRunningQuantity();
       double prevAcb = prev.getAcb().getTotalAcb();
@@ -237,22 +234,20 @@ public class DataNode {
   private List<Double> computeSpinOffFmv(
       Map<String, Map<MarketDataProto.AccountType, DataList>> marketData) {
     if (prev == null) throw new IllegalStateException("Cannot have first node as non-buy");
-    if (!instrument.getMetaDataMap().containsKey(KEY_SPINOFF_FMV_CHILD_PER)
-        || !NumberUtils.isParsable(instrument.getMetaDataMap().get(KEY_SPINOFF_FMV_CHILD_PER))
-        || !instrument.getMetaDataMap().containsKey(KEY_SPINOFF_FMV_PARENT_ACB_REDUCES)
+    if (!instrument.getMetaDataMap().containsKey(KEY_FMV_PER_CHILD)
+        || !NumberUtils.isParsable(instrument.getMetaDataMap().get(KEY_FMV_PER_CHILD))
+        || !instrument.getMetaDataMap().containsKey(KEY_REDUCES_PARENT_ACB)
         || BooleanUtils.values().stream()
             .map(String::valueOf)
-            .noneMatch(
-                v -> v.equals(instrument.getMetaDataMap().get(KEY_SPINOFF_FMV_PARENT_ACB_REDUCES)))
-        || !instrument.getMetaDataMap().containsKey(KEY_SPINOFF_CHILD_RATIO_QTY)
-        || !NumberUtils.isParsable(instrument.getMetaDataMap().get(KEY_SPINOFF_CHILD_RATIO_QTY))
-        || !instrument.getMetaDataMap().containsKey(KEY_SPINOFF_CHILD_TICKER)) {
+            .noneMatch(v -> v.equals(instrument.getMetaDataMap().get(KEY_REDUCES_PARENT_ACB)))
+        || !instrument.getMetaDataMap().containsKey(KEY_CHILD_RATIO_QTY)
+        || !NumberUtils.isParsable(instrument.getMetaDataMap().get(KEY_CHILD_RATIO_QTY))
+        || !instrument.getMetaDataMap().containsKey(KEY_CHILD_TICKER)) {
       throw new IllegalStateException(
           "Cannot process SpinOffFmv with missing 4 keys in metadata map");
     }
 
-    double childRatioQty =
-        Double.parseDouble(instrument.getMetaDataMap().get(KEY_SPINOFF_CHILD_RATIO_QTY));
+    double childRatioQty = Double.parseDouble(instrument.getMetaDataMap().get(KEY_CHILD_RATIO_QTY));
     if (DoubleMathUtil.lt(childRatioQty, 0.0)) {
       throw new IllegalStateException(
           "Cannot process SpinOffFmv with child ratio qty being invalid");
@@ -280,12 +275,10 @@ public class DataNode {
     List<Double> result = Lists.newArrayList(0.0, 0.0, 0.0);
 
     try {
-      String childTickerSymbol = instrument.getMetaDataMap().get(KEY_SPINOFF_CHILD_TICKER);
+      String childTickerSymbol = instrument.getMetaDataMap().get(KEY_CHILD_TICKER);
       boolean reducesParentAcb =
-          BooleanUtils.toBoolean(
-              instrument.getMetaDataMap().get(KEY_SPINOFF_FMV_PARENT_ACB_REDUCES));
-      double fmvPerChild =
-          Double.parseDouble(instrument.getMetaDataMap().get(KEY_SPINOFF_FMV_CHILD_PER));
+          BooleanUtils.toBoolean(instrument.getMetaDataMap().get(KEY_REDUCES_PARENT_ACB));
+      double fmvPerChild = Double.parseDouble(instrument.getMetaDataMap().get(KEY_FMV_PER_CHILD));
       // SPINOFF_FMV doesn't impact parent qty
       qty = prev.getRunningQuantity();
       double prevAcb = prev.getAcb().getTotalAcb();

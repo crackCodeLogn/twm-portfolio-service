@@ -12,7 +12,6 @@ import static com.vv.personal.twm.portfolio.TestConstants.DELTA_PRECISION2;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
 
 import com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDataProto;
 import com.vv.personal.twm.portfolio.util.TestInstrument;
@@ -59,7 +58,6 @@ class DataListTest {
         TestInstrument.builder()
             .qty(30)
             .price(120) // this price is the price sold at
-            // .direction(SELL)
             .eventType(MarketDataProto.EventType.ET_SELL)
             .date(20240913)
             .build()
@@ -104,7 +102,6 @@ class DataListTest {
         TestInstrument.builder()
             .qty(5)
             .price(120)
-            // .direction(SELL)
             .eventType(MarketDataProto.EventType.ET_SELL)
             .date(20240913)
             .build()
@@ -160,7 +157,6 @@ class DataListTest {
             .qty(5)
             .price(70)
             .date(20240913)
-            // .direction(SELL)
             .eventType(MarketDataProto.EventType.ET_SELL)
             .build()
             .getInstrument());
@@ -219,7 +215,6 @@ class DataListTest {
             .qty(20)
             .price(679.20)
             .date(20260310)
-            // .direction(SELL)
             .eventType(MarketDataProto.EventType.ET_SELL)
             .build()
             .getInstrument());
@@ -230,7 +225,6 @@ class DataListTest {
             .qty(22)
             .price(842.38)
             .date(20260312)
-            // .direction(SELL)
             .eventType(MarketDataProto.EventType.ET_SELL)
             .build()
             .getInstrument());
@@ -298,7 +292,7 @@ class DataListTest {
   void offerBlock_Fail_ProcessingIsOff() {
     dataList.setSwitchOffProcessing(true);
 
-    assertThat(dataList.offerBlock(any(MarketDataProto.Instrument.class))).isFalse();
+    assertThat(dataList.offerBlock(MarketDataProto.Instrument.newBuilder().build())).isFalse();
   }
 
   @Test

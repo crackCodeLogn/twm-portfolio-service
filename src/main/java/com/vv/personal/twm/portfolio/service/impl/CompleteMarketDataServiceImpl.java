@@ -41,7 +41,21 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.OptionalDouble;
+import java.util.Queue;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -211,16 +225,26 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
         CLIENT_VIVEK, ProgressTracker.LOADING_MARKET_POPULATE_PORTFOLIO);
     populate(
         extractMarketPortfolioDataService
-            .extractMarketPortfolioData(MarketDataProto.Direction.BUY)
+            .extractMarketPortfolioData(MarketDataProto.EventType.ET_BUY)
             .getPortfolio());
     // then populate the sell side
     populate(
         extractMarketPortfolioDataService
-            .extractMarketPortfolioData(MarketDataProto.Direction.SELL)
+            .extractMarketPortfolioData(MarketDataProto.EventType.ET_SELL)
             .getPortfolio());
+    // populate the corp actions
+    populate(
+        extractMarketPortfolioDataService
+            .extractMarketPortfolioDataForCorporateActionsImpactingAcb()
+            .getPortfolio());
+    // todo - need to capture the child tickers as well from this above list - for loading in
+    // warehouse....
+    // generate graph
+    // action
 
     progressTrackerService.publishProgressTracker(
         CLIENT_VIVEK, ProgressTracker.LOADING_MARKET_COMPUTE_ACB);
+    // graph processing to process independent nodes first
     computeAcb(); // compute the ACB once all the data has been populated
 
     progressTrackerService.publishProgressTracker(
@@ -465,7 +489,7 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
         DataNode node = dataList.getHead();
         while (node != null) {
           int multiplier =
-              node.getInstrument().getDirection() == MarketDataProto.Direction.SELL ? -1 : 1;
+              node.getInstrument().getEventType() == MarketDataProto.EventType.ET_SELL ? -1 : 1;
           investment += multiplier * node.getInstrument().getTicker().getData(0).getPrice();
           node = node.getNext();
         }
@@ -1487,11 +1511,11 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
     portfolio
         .getInstrumentsList()
         .forEach(instrument -> {
-          marketData.computeIfAbsent(instrument.getTicker().getSymbol(), k -> new HashMap<>());
+          marketData.computeIfAbsent(instrument.getTicker().getSymbol(), _ -> new HashMap<>());
 
           Map<MarketDataProto.AccountType, DataList> dataListMap =
               marketData.get(instrument.getTicker().getSymbol());
-          dataListMap.computeIfAbsent(instrument.getAccountType(), k -> new DataList());
+          dataListMap.computeIfAbsent(instrument.getAccountType(), _ -> new DataList());
 
           MarketDataProto.Instrument imnt = instrument;
           if (instrument.getIssueCountry() != MarketDataProto.Country.CA) {
@@ -1503,7 +1527,7 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
                 instrument.getIssueCountry(),
                 imnt);
           }
-          dataListMap.get(instrument.getAccountType()).addBlock(imnt);
+          dataListMap.get(instrument.getAccountType()).offerBlock(imnt);
         });
   }
 
@@ -1533,11 +1557,11 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
 
             if (commissionOrFxFee > 0.0) {
               log.warn(
-                  "Detected a non-zero commission/fx fee of {} for imnt {} at date {} for direction {}",
+                  "Detected a non-zero commission/fx fee of {} for imnt {} at date {} for event-type {}",
                   commissionOrFxFee,
                   imnt.getTicker().getSymbol(),
                   date,
-                  imnt.getDirection());
+                  imnt.getEventType());
               price -= commissionOrFxFee;
             }
 
@@ -1641,7 +1665,15 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
   }
 
   void computeAcb() {
-    marketData.values().forEach(collection -> collection.values().forEach(DataList::computeAcb));
+    throw new UnsupportedOperationException("work in progress");
+    /*
+    marketData
+        .values()
+        .forEach(collection -> {
+          for (DataList dataList : collection.values()) {
+            dataList.computeAcb(marketData);
+          }
+        });*/
   }
 
   void computePnL() {
@@ -1729,7 +1761,7 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
             }
           }
           computeUnrealizedPnL(imnt, type, node, date, marketPrice);
-          if (node.getInstrument().getDirection() == MarketDataProto.Direction.BUY) {
+          if (node.getInstrument().getEventType() == MarketDataProto.EventType.ET_BUY) {
             dateIndex++;
             continue;
           }
@@ -1742,7 +1774,7 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
               soldPps
                   - node.getInstrument().getTicker().getData(0).getPrice()
                       / node.getInstrument().getQty();
-          delta = Math.abs(MathUtil.round2(delta));
+          delta = Math.abs(DoubleMathUtil.round2(delta));
           log.info("\t\timnt > {}, pps: {}, v: {}, delta: {}", imnt, soldPps, v, delta);
           if (delta > 0) {
             log.info("******************* delta > 0");
@@ -1784,7 +1816,7 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
           vfvNrNode.getInstrument().getTicker().getData(0).getDate(),
           vfvNrNode.getInstrument().getTicker().getData(0).getPrice(),
           vfvNrNode.getInstrument().getMetaDataOrDefault("pricePerShare", "0.0"),
-          vfvNrNode.getInstrument().getDirection(),
+          vfvNrNode.getInstrument().getEventType(),
           vfvNrNode.getRunningQuantity(),
           vfvNrNode.getAcb().getAcbPerUnit(),
           vfvNrNode.getAcb().getTotalAcb());
@@ -1831,7 +1863,7 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
           DataNode node = dataList.getHead();
           boolean failed = false;
           while (node != null) {
-            if (node.getInstrument().getDirection() == MarketDataProto.Direction.SELL) {
+            if (node.getInstrument().getEventType() == MarketDataProto.EventType.ET_SELL) {
               if (node.getPrev() == null) {
                 log.error("Cannot handle short sell yet. Violating imnt: {}", imnt);
                 failed = true;
@@ -2052,7 +2084,7 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
         imnt,
         type.name(),
         date,
-        node.getInstrument().getDirection().name(),
+        node.getInstrument().getEventType().name(),
         soldPps,
         sellQty,
         tickerPrice,
@@ -2090,7 +2122,7 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
           imnt,
           type.name(),
           date,
-          node.getInstrument().getDirection().name(),
+          node.getInstrument().getEventType().name(),
           marketPrice,
           sellQty,
           tickerPrice,

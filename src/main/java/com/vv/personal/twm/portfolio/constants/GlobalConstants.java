@@ -12,17 +12,17 @@ public final class GlobalConstants {
   public static final String MARKET_DATA_PYTHON_ENGINE_FEIGN_NAME = "twm-market-data-engine";
 
   // corp action related
-  public static final String KEY_ROC_TOTAL_AMOUNT = "ROC_TOTAL_AMOUNT";
-  public static final String KEY_ROC_PER_SHARE = "ROC_PER_SHARE";
+  public static final String KEY_ROC_TOTAL_AMOUNT = "rocTotalAmount";
+  public static final String KEY_ROC_PER_SHARE = "rocPerShare";
 
-  public static final String KEY_SPINOFF_PCT_PARENT_ACB_PCT = "SPCT_PARENT_ACB_PCT";
-  public static final String KEY_SPINOFF_PCT_CHILD_ACB_PCT = "SPCT_CHILD_ACB_PCT";
+  public static final String KEY_PARENT_ACB_PCT = "parentAcbPct";
+  public static final String KEY_CHILD_ACB_PCT = "childAcbPct";
 
-  public static final String KEY_SPINOFF_FMV_CHILD_PER = "SFMV_CHILD_PER";
-  public static final String KEY_SPINOFF_FMV_PARENT_ACB_REDUCES = "SFMV_PARENT_ACB_REDUCES";
+  public static final String KEY_FMV_PER_CHILD = "fmvPerChild";
+  public static final String KEY_REDUCES_PARENT_ACB = "reducesParentAcb";
 
-  public static final String KEY_SPINOFF_CHILD_RATIO_QTY = "SPINOFF_CHILD_RATIO_QTY";
-  public static final String KEY_SPINOFF_CHILD_TICKER = "SPINOFF_CHILD_TICKER";
+  public static final String KEY_CHILD_RATIO_QTY = "ratio";
+  public static final String KEY_CHILD_TICKER = "childTicker";
 
   private GlobalConstants() {}
 }

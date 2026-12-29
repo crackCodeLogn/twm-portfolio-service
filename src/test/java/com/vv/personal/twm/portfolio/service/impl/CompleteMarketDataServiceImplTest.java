@@ -1,6 +1,5 @@
 package com.vv.personal.twm.portfolio.service.impl;
 
-import static com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDataProto.Direction.SELL;
 import static com.vv.personal.twm.portfolio.TestConstants.DELTA_PRECISION;
 import static com.vv.personal.twm.portfolio.TestConstants.DELTA_PRECISION2;
 import static org.junit.jupiter.api.Assertions.*;
@@ -984,7 +983,7 @@ class CompleteMarketDataServiceImplTest {
             .name("cibc")
             .qty(5)
             .price(120)
-            .direction(SELL)
+            .eventType(MarketDataProto.EventType.ET_SELL)
             .date(20240913) // forced fudging
             .metadata(Map.of("pricePerShare", String.valueOf(24.0)))
             .build()
@@ -1031,7 +1030,7 @@ class CompleteMarketDataServiceImplTest {
             .name("cibc")
             .qty(5)
             .price(70)
-            .direction(SELL)
+            .eventType(MarketDataProto.EventType.ET_SELL)
             .date(20240913) // forced fudging
             .metadata(Map.of("pricePerShare", String.valueOf(14.0)))
             .build()
@@ -1078,7 +1077,7 @@ class CompleteMarketDataServiceImplTest {
             .name("cibc")
             .qty(5)
             .price(70)
-            .direction(SELL)
+            .eventType(MarketDataProto.EventType.ET_SELL)
             .date(20240912) // forced fudging
             .metadata(Map.of("pricePerShare", String.valueOf(14)))
             .build()
@@ -1108,7 +1107,7 @@ class CompleteMarketDataServiceImplTest {
             .name("cibc")
             .qty(20)
             .price(140)
-            .direction(SELL)
+            .eventType(MarketDataProto.EventType.ET_SELL)
             .date(20240912)
             .metadata(Map.of("pricePerShare", String.valueOf(7)))
             .build()
@@ -1139,7 +1138,7 @@ class CompleteMarketDataServiceImplTest {
             .name("cibc")
             .qty(5)
             .price(70)
-            .direction(SELL)
+            .eventType(MarketDataProto.EventType.ET_SELL)
             .date(20240912)
             .metadata(Map.of("pricePerShare", String.valueOf(14.0)))
             .build()
@@ -1157,7 +1156,7 @@ class CompleteMarketDataServiceImplTest {
             .name("cibc")
             .qty(25)
             .price(225)
-            .direction(SELL)
+            .eventType(MarketDataProto.EventType.ET_SELL)
             .date(20240916)
             .metadata(Map.of("pricePerShare", String.valueOf(9.0)))
             .build()
@@ -1224,7 +1223,7 @@ class CompleteMarketDataServiceImplTest {
             .sector("fin")
             .qty(5)
             .price(26)
-            .direction(SELL)
+            .eventType(MarketDataProto.EventType.ET_SELL)
             .date(20250929)
             .build()
             .getInstrument(),

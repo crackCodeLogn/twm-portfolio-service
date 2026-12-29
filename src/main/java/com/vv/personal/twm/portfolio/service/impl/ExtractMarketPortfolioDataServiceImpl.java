@@ -30,16 +30,17 @@ public class ExtractMarketPortfolioDataServiceImpl implements ExtractMarketPortf
   private final ShutdownManager shutdownManager;
 
   @Override
-  public PortfolioData extractMarketPortfolioData(MarketDataProto.Direction direction) {
-    log.info("Initiating extraction of market portfolio data for direction {}", direction);
+  public PortfolioData extractMarketPortfolioData(MarketDataProto.EventType eventType) {
+    log.info("Initiating extraction of market portfolio data for eventType {}", eventType);
     StopWatch stopwatch = StopWatch.createStarted();
+
     MarketDataProto.Portfolio dbPortfolio =
         marketDataCrdbServiceFeign
-            .getTransactions(direction.name())
+            .getTransactions(eventType.name())
             .orElse(MarketDataProto.Portfolio.newBuilder().build());
     MarketDataProto.Portfolio actualPortfolio =
         DownloadMarketTransactions.downloadMarketTransactions(
-            getFileLocationConfig(direction), direction);
+            getFileLocationConfig(eventType), eventType);
 
     Map<String, MarketDataProto.Instrument> dbTransactions = getTransactionsMap(dbPortfolio);
     Map<String, MarketDataProto.Instrument> actualTransactions =
@@ -50,30 +51,82 @@ public class ExtractMarketPortfolioDataServiceImpl implements ExtractMarketPortf
 
     if (newTransactions.getInstrumentsCount() > 0) {
       log.info(
-          "Pushing {} new {} transactions to db", newTransactions.getInstrumentsCount(), direction);
+          "Pushing {} new {} transactions to db", newTransactions.getInstrumentsCount(), eventType);
       String result = marketDataCrdbServiceFeign.postTransactions(newTransactions.build());
       if ("done".equalsIgnoreCase(result)) {
         log.info(
             "Result of posting {} {} transactions to db: {}",
             newTransactions.getInstrumentsCount(),
-            direction,
+            eventType,
             result);
       } else {
         log.error(
             "Failed to post {} {} transactions to db",
             newTransactions.getInstrumentsCount(),
-            direction);
+            eventType);
         shutdownManager.shutdown(131);
       }
     } else {
-      log.info("No new {} transactions to push to db", direction);
+      log.info("No new {} transactions to push to db", eventType);
     }
 
     stopwatch.stop();
     log.info(
         "Loaded portfolio of {} {} stocks in {}s",
         actualPortfolio.getInstrumentsCount(),
-        direction,
+        eventType,
+        stopwatch.getTime(TimeUnit.SECONDS));
+    return new PortfolioData(actualPortfolio);
+  }
+
+  @Override
+  public PortfolioData extractMarketPortfolioDataForCorporateActionsImpactingAcb() {
+    log.info("Initiating extraction of market portfolio data for corporate actions");
+    StopWatch stopwatch = StopWatch.createStarted();
+
+    MarketDataProto.Portfolio dbPortfolio =
+        marketDataCrdbServiceFeign
+            .getCorporateActions()
+            .orElse(MarketDataProto.Portfolio.newBuilder().build());
+    MarketDataProto.Portfolio actualPortfolio;
+    try {
+      actualPortfolio =
+          DownloadMarketTransactions.downloadMarketCorporateActions(
+              getFileLocationConfigForCorporateActionsImpactingAcb());
+    } catch (Exception e) {
+      log.error("Error while downloading market corp actions", e);
+      shutdownManager.shutdown(133);
+      return null; // unreachable but required
+    }
+
+    Map<String, MarketDataProto.Instrument> dbTransactions = getTransactionsMap(dbPortfolio);
+    Map<String, MarketDataProto.Instrument> actualTransactions =
+        getTransactionsMap(actualPortfolio);
+    dbTransactions.keySet().forEach(actualTransactions::remove);
+    MarketDataProto.Portfolio.Builder newTransactions = MarketDataProto.Portfolio.newBuilder();
+    actualTransactions.values().forEach(newTransactions::addInstruments);
+
+    if (newTransactions.getInstrumentsCount() > 0) {
+      log.info("Pushing {} new corporate actions to db", newTransactions.getInstrumentsCount());
+      String result = marketDataCrdbServiceFeign.postCorporateActions(newTransactions.build());
+      if ("done".equalsIgnoreCase(result)) {
+        log.info(
+            "Result of posting {} corporate actions to db: {}",
+            newTransactions.getInstrumentsCount(),
+            result);
+      } else {
+        log.error(
+            "Failed to post {} corporate actions to db", newTransactions.getInstrumentsCount());
+        shutdownManager.shutdown(132);
+      }
+    } else {
+      log.info("No new corporate actions to push to db");
+    }
+
+    stopwatch.stop();
+    log.info(
+        "Loaded portfolio of {} corporate actions in {}s",
+        actualPortfolio.getInstrumentsCount(),
         stopwatch.getTime(TimeUnit.SECONDS));
     return new PortfolioData(actualPortfolio);
   }
@@ -88,12 +141,16 @@ public class ExtractMarketPortfolioDataServiceImpl implements ExtractMarketPortf
     return extractRegisteredContributionsData(accountType, getFileLocationConfig(accountType));
   }
 
-  private String getFileLocationConfig(MarketDataProto.Direction direction) {
-    return switch (direction) {
-      case BUY -> fileLocationConfig.getMarketTransactionsBuy();
-      case SELL -> fileLocationConfig.getMarketTransactionsSell();
+  private String getFileLocationConfig(MarketDataProto.EventType eventType) {
+    return switch (eventType) {
+      case ET_BUY -> fileLocationConfig.getMarketTransactionsBuy();
+      case ET_SELL -> fileLocationConfig.getMarketTransactionsSell();
       default -> StringUtils.EMPTY;
     };
+  }
+
+  private String getFileLocationConfigForCorporateActionsImpactingAcb() {
+    return fileLocationConfig.getMarketCorporateActionsImpactingAcb();
   }
 
   private String getFileLocationConfig(MarketDataProto.AccountType accountType) {

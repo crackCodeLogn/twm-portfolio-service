@@ -9,14 +9,14 @@ import static com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDat
 import static com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDataProto.EventType.ET_SPINOFF_PCT;
 import static com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDataProto.EventType.UNRECOGNIZED;
 import static com.vv.personal.twm.portfolio.TestConstants.DELTA_PRECISION;
+import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_CHILD_ACB_PCT;
+import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_CHILD_RATIO_QTY;
+import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_CHILD_TICKER;
+import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_FMV_PER_CHILD;
+import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_PARENT_ACB_PCT;
+import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_REDUCES_PARENT_ACB;
 import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_ROC_PER_SHARE;
 import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_ROC_TOTAL_AMOUNT;
-import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_SPINOFF_CHILD_RATIO_QTY;
-import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_SPINOFF_CHILD_TICKER;
-import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_SPINOFF_FMV_CHILD_PER;
-import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_SPINOFF_FMV_PARENT_ACB_REDUCES;
-import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_SPINOFF_PCT_CHILD_ACB_PCT;
-import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_SPINOFF_PCT_PARENT_ACB_PCT;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.*;
@@ -374,7 +374,7 @@ class DataNodeTest {
                       10, 50.1, MarketDataProto.EventType.ET_BUY); // this price is the price paid
               MarketDataProto.Instrument secondImnt =
                   generateInstrument(20, 100, ET_SPINOFF_PCT); // this price is the price paid
-              secondImnt = addMetadataMap(secondImnt, Map.of(KEY_SPINOFF_PCT_PARENT_ACB_PCT, ".9"));
+              secondImnt = addMetadataMap(secondImnt, Map.of(KEY_PARENT_ACB_PCT, ".9"));
 
               DataNode firstNode = new DataNode(firstImnt);
               DataNode secondNode = new DataNode(secondImnt);
@@ -397,8 +397,7 @@ class DataNodeTest {
                       10, 50.1, MarketDataProto.EventType.ET_BUY); // this price is the price paid
               MarketDataProto.Instrument secondImnt =
                   generateInstrument(20, 100, ET_SPINOFF_PCT); // this price is the price paid
-              secondImnt =
-                  addMetadataMap(secondImnt, Map.of(KEY_SPINOFF_PCT_PARENT_ACB_PCT, "a.9"));
+              secondImnt = addMetadataMap(secondImnt, Map.of(KEY_PARENT_ACB_PCT, "a.9"));
 
               DataNode firstNode = new DataNode(firstImnt);
               DataNode secondNode = new DataNode(secondImnt);
@@ -423,12 +422,7 @@ class DataNodeTest {
                   generateInstrument(20, 100, ET_SPINOFF_PCT); // this price is the price paid
               secondImnt =
                   addMetadataMap(
-                      secondImnt,
-                      Map.of(
-                          KEY_SPINOFF_PCT_PARENT_ACB_PCT,
-                          ".9",
-                          KEY_SPINOFF_PCT_CHILD_ACB_PCT,
-                          ".1"));
+                      secondImnt, Map.of(KEY_PARENT_ACB_PCT, ".9", KEY_CHILD_ACB_PCT, ".1"));
 
               DataNode firstNode = new DataNode(firstImnt);
               DataNode secondNode = new DataNode(secondImnt);
@@ -453,12 +447,7 @@ class DataNodeTest {
                   generateInstrument(20, 100, ET_SPINOFF_PCT); // this price is the price paid
               secondImnt =
                   addMetadataMap(
-                      secondImnt,
-                      Map.of(
-                          KEY_SPINOFF_PCT_PARENT_ACB_PCT,
-                          ".9",
-                          KEY_SPINOFF_PCT_CHILD_ACB_PCT,
-                          ".s1"));
+                      secondImnt, Map.of(KEY_PARENT_ACB_PCT, ".9", KEY_CHILD_ACB_PCT, ".s1"));
 
               DataNode firstNode = new DataNode(firstImnt);
               DataNode secondNode = new DataNode(secondImnt);
@@ -485,11 +474,11 @@ class DataNodeTest {
                   addMetadataMap(
                       secondImnt,
                       Map.of(
-                          KEY_SPINOFF_PCT_PARENT_ACB_PCT,
+                          KEY_PARENT_ACB_PCT,
                           ".9",
-                          KEY_SPINOFF_PCT_CHILD_ACB_PCT,
+                          KEY_CHILD_ACB_PCT,
                           ".1",
-                          KEY_SPINOFF_CHILD_RATIO_QTY,
+                          KEY_CHILD_RATIO_QTY,
                           "c.333"));
 
               DataNode firstNode = new DataNode(firstImnt);
@@ -517,13 +506,13 @@ class DataNodeTest {
                   addMetadataMap(
                       secondImnt,
                       Map.of(
-                          KEY_SPINOFF_PCT_PARENT_ACB_PCT,
+                          KEY_PARENT_ACB_PCT,
                           ".9",
-                          KEY_SPINOFF_PCT_CHILD_ACB_PCT,
+                          KEY_CHILD_ACB_PCT,
                           ".101",
-                          KEY_SPINOFF_CHILD_RATIO_QTY,
+                          KEY_CHILD_RATIO_QTY,
                           ".2",
-                          KEY_SPINOFF_CHILD_TICKER,
+                          KEY_CHILD_TICKER,
                           "B.TO"));
 
               DataNode firstNode = new DataNode(firstImnt);
@@ -552,13 +541,13 @@ class DataNodeTest {
                   addMetadataMap(
                       secondImnt,
                       Map.of(
-                          KEY_SPINOFF_PCT_PARENT_ACB_PCT,
+                          KEY_PARENT_ACB_PCT,
                           "-.1",
-                          KEY_SPINOFF_PCT_CHILD_ACB_PCT,
+                          KEY_CHILD_ACB_PCT,
                           ".101",
-                          KEY_SPINOFF_CHILD_RATIO_QTY,
+                          KEY_CHILD_RATIO_QTY,
                           ".2",
-                          KEY_SPINOFF_CHILD_TICKER,
+                          KEY_CHILD_TICKER,
                           "B.TO"));
 
               DataNode firstNode = new DataNode(firstImnt);
@@ -587,13 +576,13 @@ class DataNodeTest {
                   addMetadataMap(
                       secondImnt,
                       Map.of(
-                          KEY_SPINOFF_PCT_PARENT_ACB_PCT,
+                          KEY_PARENT_ACB_PCT,
                           ".9",
-                          KEY_SPINOFF_PCT_CHILD_ACB_PCT,
+                          KEY_CHILD_ACB_PCT,
                           "-.2",
-                          KEY_SPINOFF_CHILD_RATIO_QTY,
+                          KEY_CHILD_RATIO_QTY,
                           ".2",
-                          KEY_SPINOFF_CHILD_TICKER,
+                          KEY_CHILD_TICKER,
                           "B.TO"));
 
               DataNode firstNode = new DataNode(firstImnt);
@@ -622,13 +611,13 @@ class DataNodeTest {
                   addMetadataMap(
                       secondImnt,
                       Map.of(
-                          KEY_SPINOFF_PCT_PARENT_ACB_PCT,
+                          KEY_PARENT_ACB_PCT,
                           ".9",
-                          KEY_SPINOFF_PCT_CHILD_ACB_PCT,
+                          KEY_CHILD_ACB_PCT,
                           ".1",
-                          KEY_SPINOFF_CHILD_RATIO_QTY,
+                          KEY_CHILD_RATIO_QTY,
                           "-.2",
-                          KEY_SPINOFF_CHILD_TICKER,
+                          KEY_CHILD_TICKER,
                           "B.TO"));
 
               DataNode firstNode = new DataNode(firstImnt);
@@ -656,13 +645,13 @@ class DataNodeTest {
                   addMetadataMap(
                       secondImnt,
                       Map.of(
-                          KEY_SPINOFF_PCT_PARENT_ACB_PCT,
+                          KEY_PARENT_ACB_PCT,
                           ".9",
-                          KEY_SPINOFF_PCT_CHILD_ACB_PCT,
+                          KEY_CHILD_ACB_PCT,
                           ".1",
-                          KEY_SPINOFF_CHILD_RATIO_QTY,
+                          KEY_CHILD_RATIO_QTY,
                           "1.001",
-                          KEY_SPINOFF_CHILD_TICKER,
+                          KEY_CHILD_TICKER,
                           "B.TO"));
 
               DataNode firstNode = new DataNode(firstImnt);
@@ -690,11 +679,11 @@ class DataNodeTest {
                   addMetadataMap(
                       secondImnt,
                       Map.of(
-                          KEY_SPINOFF_PCT_PARENT_ACB_PCT,
+                          KEY_PARENT_ACB_PCT,
                           ".9",
-                          KEY_SPINOFF_PCT_CHILD_ACB_PCT,
+                          KEY_CHILD_ACB_PCT,
                           ".1",
-                          KEY_SPINOFF_CHILD_RATIO_QTY,
+                          KEY_CHILD_RATIO_QTY,
                           ".2"));
 
               DataNode firstNode = new DataNode(firstImnt);
@@ -720,13 +709,13 @@ class DataNodeTest {
         addMetadataMap(
             secondImnt,
             Map.of(
-                KEY_SPINOFF_PCT_PARENT_ACB_PCT,
+                KEY_PARENT_ACB_PCT,
                 ".9",
-                KEY_SPINOFF_PCT_CHILD_ACB_PCT,
+                KEY_CHILD_ACB_PCT,
                 ".1",
-                KEY_SPINOFF_CHILD_RATIO_QTY,
+                KEY_CHILD_RATIO_QTY,
                 ".2",
-                KEY_SPINOFF_CHILD_TICKER,
+                KEY_CHILD_TICKER,
                 "B.TO"));
 
     DataNode firstNode = new DataNode(firstImnt);
@@ -790,13 +779,13 @@ class DataNodeTest {
         addMetadataMap(
             secondImnt,
             Map.of(
-                KEY_SPINOFF_PCT_PARENT_ACB_PCT,
+                KEY_PARENT_ACB_PCT,
                 ".9",
-                KEY_SPINOFF_PCT_CHILD_ACB_PCT,
+                KEY_CHILD_ACB_PCT,
                 ".1",
-                KEY_SPINOFF_CHILD_RATIO_QTY,
+                KEY_CHILD_RATIO_QTY,
                 ".2",
-                KEY_SPINOFF_CHILD_TICKER,
+                KEY_CHILD_TICKER,
                 "B.TO"));
 
     MarketDataProto.Instrument child2 =
@@ -885,13 +874,13 @@ class DataNodeTest {
         addMetadataMap(
             secondImnt,
             Map.of(
-                KEY_SPINOFF_PCT_PARENT_ACB_PCT,
+                KEY_PARENT_ACB_PCT,
                 ".9",
-                KEY_SPINOFF_PCT_CHILD_ACB_PCT,
+                KEY_CHILD_ACB_PCT,
                 ".1",
-                KEY_SPINOFF_CHILD_RATIO_QTY,
+                KEY_CHILD_RATIO_QTY,
                 ".2",
-                KEY_SPINOFF_CHILD_TICKER,
+                KEY_CHILD_TICKER,
                 "B.TO"));
 
     MarketDataProto.Instrument child2 =
@@ -1004,7 +993,7 @@ class DataNodeTest {
                       10, 50.1, MarketDataProto.EventType.ET_BUY); // this price is the price paid
               MarketDataProto.Instrument secondImnt =
                   generateInstrument(20, 100, ET_SPINOFF_FMV); // this price is the price paid
-              secondImnt = addMetadataMap(secondImnt, Map.of(KEY_SPINOFF_FMV_CHILD_PER, ".9"));
+              secondImnt = addMetadataMap(secondImnt, Map.of(KEY_FMV_PER_CHILD, ".9"));
 
               DataNode firstNode = new DataNode(firstImnt);
               DataNode secondNode = new DataNode(secondImnt);
@@ -1027,7 +1016,7 @@ class DataNodeTest {
                       10, 50.1, MarketDataProto.EventType.ET_BUY); // this price is the price paid
               MarketDataProto.Instrument secondImnt =
                   generateInstrument(20, 100, ET_SPINOFF_FMV); // this price is the price paid
-              secondImnt = addMetadataMap(secondImnt, Map.of(KEY_SPINOFF_FMV_CHILD_PER, "a.9"));
+              secondImnt = addMetadataMap(secondImnt, Map.of(KEY_FMV_PER_CHILD, "a.9"));
 
               DataNode firstNode = new DataNode(firstImnt);
               DataNode secondNode = new DataNode(secondImnt);
@@ -1052,12 +1041,7 @@ class DataNodeTest {
                   generateInstrument(20, 100, ET_SPINOFF_FMV); // this price is the price paid
               secondImnt =
                   addMetadataMap(
-                      secondImnt,
-                      Map.of(
-                          KEY_SPINOFF_FMV_CHILD_PER,
-                          ".9",
-                          KEY_SPINOFF_FMV_PARENT_ACB_REDUCES,
-                          "true"));
+                      secondImnt, Map.of(KEY_FMV_PER_CHILD, ".9", KEY_REDUCES_PARENT_ACB, "true"));
 
               DataNode firstNode = new DataNode(firstImnt);
               DataNode secondNode = new DataNode(secondImnt);
@@ -1082,12 +1066,7 @@ class DataNodeTest {
                   generateInstrument(20, 100, ET_SPINOFF_FMV); // this price is the price paid
               secondImnt =
                   addMetadataMap(
-                      secondImnt,
-                      Map.of(
-                          KEY_SPINOFF_FMV_CHILD_PER,
-                          ".9",
-                          KEY_SPINOFF_FMV_PARENT_ACB_REDUCES,
-                          "atrue"));
+                      secondImnt, Map.of(KEY_FMV_PER_CHILD, ".9", KEY_REDUCES_PARENT_ACB, "atrue"));
 
               DataNode firstNode = new DataNode(firstImnt);
               DataNode secondNode = new DataNode(secondImnt);
@@ -1114,11 +1093,11 @@ class DataNodeTest {
                   addMetadataMap(
                       secondImnt,
                       Map.of(
-                          KEY_SPINOFF_FMV_CHILD_PER,
+                          KEY_FMV_PER_CHILD,
                           ".9",
-                          KEY_SPINOFF_FMV_PARENT_ACB_REDUCES,
+                          KEY_REDUCES_PARENT_ACB,
                           "true",
-                          KEY_SPINOFF_CHILD_RATIO_QTY,
+                          KEY_CHILD_RATIO_QTY,
                           "c.333"));
 
               DataNode firstNode = new DataNode(firstImnt);
@@ -1146,13 +1125,13 @@ class DataNodeTest {
                   addMetadataMap(
                       secondImnt,
                       Map.of(
-                          KEY_SPINOFF_FMV_CHILD_PER,
+                          KEY_FMV_PER_CHILD,
                           ".9",
-                          KEY_SPINOFF_FMV_PARENT_ACB_REDUCES,
+                          KEY_REDUCES_PARENT_ACB,
                           "false",
-                          KEY_SPINOFF_CHILD_RATIO_QTY,
+                          KEY_CHILD_RATIO_QTY,
                           "-.2",
-                          KEY_SPINOFF_CHILD_TICKER,
+                          KEY_CHILD_TICKER,
                           "B.TO"));
 
               DataNode firstNode = new DataNode(firstImnt);
@@ -1180,11 +1159,11 @@ class DataNodeTest {
                   addMetadataMap(
                       secondImnt,
                       Map.of(
-                          KEY_SPINOFF_FMV_CHILD_PER,
+                          KEY_FMV_PER_CHILD,
                           ".9",
-                          KEY_SPINOFF_FMV_PARENT_ACB_REDUCES,
+                          KEY_REDUCES_PARENT_ACB,
                           "true",
-                          KEY_SPINOFF_CHILD_RATIO_QTY,
+                          KEY_CHILD_RATIO_QTY,
                           ".2"));
 
               DataNode firstNode = new DataNode(firstImnt);
@@ -1210,13 +1189,13 @@ class DataNodeTest {
         addMetadataMap(
             secondImnt,
             Map.of(
-                KEY_SPINOFF_FMV_CHILD_PER,
+                KEY_FMV_PER_CHILD,
                 "12",
-                KEY_SPINOFF_FMV_PARENT_ACB_REDUCES,
+                KEY_REDUCES_PARENT_ACB,
                 "true",
-                KEY_SPINOFF_CHILD_RATIO_QTY,
+                KEY_CHILD_RATIO_QTY,
                 ".25",
-                KEY_SPINOFF_CHILD_TICKER,
+                KEY_CHILD_TICKER,
                 "B.TO"));
 
     DataNode firstNode = new DataNode(firstImnt);
@@ -1280,13 +1259,13 @@ class DataNodeTest {
         addMetadataMap(
             secondImnt,
             Map.of(
-                KEY_SPINOFF_FMV_CHILD_PER,
+                KEY_FMV_PER_CHILD,
                 "12",
-                KEY_SPINOFF_FMV_PARENT_ACB_REDUCES,
+                KEY_REDUCES_PARENT_ACB,
                 "true",
-                KEY_SPINOFF_CHILD_RATIO_QTY,
+                KEY_CHILD_RATIO_QTY,
                 ".25",
-                KEY_SPINOFF_CHILD_TICKER,
+                KEY_CHILD_TICKER,
                 "B.TO"));
 
     DataNode firstNode = new DataNode(firstImnt);
@@ -1351,13 +1330,13 @@ class DataNodeTest {
         addMetadataMap(
             secondImnt,
             Map.of(
-                KEY_SPINOFF_FMV_CHILD_PER,
+                KEY_FMV_PER_CHILD,
                 "12",
-                KEY_SPINOFF_FMV_PARENT_ACB_REDUCES,
+                KEY_REDUCES_PARENT_ACB,
                 "false",
-                KEY_SPINOFF_CHILD_RATIO_QTY,
+                KEY_CHILD_RATIO_QTY,
                 ".25",
-                KEY_SPINOFF_CHILD_TICKER,
+                KEY_CHILD_TICKER,
                 "B.TO"));
 
     DataNode firstNode = new DataNode(firstImnt);
@@ -1421,13 +1400,13 @@ class DataNodeTest {
         addMetadataMap(
             secondImnt,
             Map.of(
-                KEY_SPINOFF_FMV_CHILD_PER,
+                KEY_FMV_PER_CHILD,
                 "12",
-                KEY_SPINOFF_FMV_PARENT_ACB_REDUCES,
+                KEY_REDUCES_PARENT_ACB,
                 "true",
-                KEY_SPINOFF_CHILD_RATIO_QTY,
+                KEY_CHILD_RATIO_QTY,
                 ".25",
-                KEY_SPINOFF_CHILD_TICKER,
+                KEY_CHILD_TICKER,
                 "B.TO"));
 
     MarketDataProto.Instrument child2 =
@@ -1516,13 +1495,13 @@ class DataNodeTest {
         addMetadataMap(
             secondImnt,
             Map.of(
-                KEY_SPINOFF_FMV_CHILD_PER,
+                KEY_FMV_PER_CHILD,
                 "12",
-                KEY_SPINOFF_FMV_PARENT_ACB_REDUCES,
+                KEY_REDUCES_PARENT_ACB,
                 "true",
-                KEY_SPINOFF_CHILD_RATIO_QTY,
+                KEY_CHILD_RATIO_QTY,
                 ".25",
-                KEY_SPINOFF_CHILD_TICKER,
+                KEY_CHILD_TICKER,
                 "B.TO"));
 
     MarketDataProto.Instrument child2 =

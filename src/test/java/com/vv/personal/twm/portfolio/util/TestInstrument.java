@@ -36,7 +36,6 @@ public class TestInstrument {
     return MarketDataProto.Instrument.newBuilder()
         .setQty(qty)
         .putAllMetaData(metadata)
-        // .setDirection(direction)
         .setEventType(eventType)
         .setAccountType(accountType)
         .setTicker(

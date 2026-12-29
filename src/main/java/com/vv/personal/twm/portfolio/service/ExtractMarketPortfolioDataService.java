@@ -9,7 +9,9 @@ import com.vv.personal.twm.portfolio.model.market.warehouse.PortfolioData;
  */
 public interface ExtractMarketPortfolioDataService {
 
-  PortfolioData extractMarketPortfolioData(MarketDataProto.Direction direction);
+  PortfolioData extractMarketPortfolioData(MarketDataProto.EventType eventType);
+
+  PortfolioData extractMarketPortfolioDataForCorporateActionsImpactingAcb();
 
   PortfolioData extractMarketPortfolioDividendData(MarketDataProto.AccountType accountType);
 

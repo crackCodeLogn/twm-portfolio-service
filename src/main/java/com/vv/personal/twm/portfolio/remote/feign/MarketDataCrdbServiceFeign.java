@@ -50,14 +50,26 @@ public interface MarketDataCrdbServiceFeign extends PingFeign {
 
   // market-transactions
 
-  @GetMapping("/crdb/mkt/transactions/{direction}")
-  Optional<MarketDataProto.Portfolio> getTransactions(@PathVariable("direction") String direction);
+  @GetMapping("/crdb/mkt/transactions/{eventType}")
+  Optional<MarketDataProto.Portfolio> getTransactions(@PathVariable("eventType") String eventType);
 
   @GetMapping("/crdb/mkt/transactions/dividends/{accountType}")
   Optional<MarketDataProto.Portfolio> getDividends(@PathVariable("accountType") String accountType);
 
   @PostMapping("/crdb/mkt/transactions/")
   String postTransactions(MarketDataProto.Portfolio portfolio);
+
+  // market-corp-actions
+
+  @GetMapping("/crdb/mkt/corp-actions/acb/{eventType}")
+  Optional<MarketDataProto.Portfolio> getCorporateActions(
+      @PathVariable("eventType") String eventType);
+
+  @GetMapping("/crdb/mkt/corp-actions/acb/")
+  Optional<MarketDataProto.Portfolio> getCorporateActions();
+
+  @PostMapping("/crdb/mkt/corp-actions/acb/")
+  String postCorporateActions(MarketDataProto.Portfolio portfolio);
 
   // market-metadata
 
