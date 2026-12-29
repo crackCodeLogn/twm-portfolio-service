@@ -259,8 +259,15 @@ public class DownloadMarketTransactions {
             "Unsupported event type of corp action: " + eventTypeStr);
       }
 
+      String countryCodeStr = parts.get(columnIndexMap.get("CountryCode"));
+      MarketDataProto.Country ccd = MarketDataProto.Country.valueOf(countryCodeStr);
+
+      parentTicker = getSymbol(parentTicker, ccd);
+
       String accountType = getNullableString(parts, "AccountType", columnIndexMap);
       String childTicker = getNullableString(parts, "ChildTicker", columnIndexMap);
+      if (!StringUtils.isEmpty(childTicker)) childTicker = getSymbol(childTicker, ccd);
+
       String ratio = getNullableString(parts, "Ratio", columnIndexMap);
       String rocPerShare = getNullableString(parts, "RocPerShare", columnIndexMap);
       String rocTotalAmount = getNullableString(parts, "RocTotalAmount", columnIndexMap);
@@ -270,8 +277,6 @@ public class DownloadMarketTransactions {
       String reducesParentAcb = getNullableString(parts, "ReducesParentAcb", columnIndexMap);
       String priorityOverride = getNullableString(parts, "PriorityOverride", columnIndexMap);
       String notes = parts.get(columnIndexMap.get("Notes"));
-      String countryCodeStr = parts.get(columnIndexMap.get("CountryCode"));
-      MarketDataProto.Country ccd = MarketDataProto.Country.valueOf(countryCodeStr);
 
       List<MarketDataProto.AccountType> accountTypes = new ArrayList<>(4);
       if (StringUtils.isEmpty(accountType)) { // applicable to all 3 account types
@@ -280,7 +285,7 @@ public class DownloadMarketTransactions {
         accountTypes.add(MarketDataProto.AccountType.valueOf(accountType));
       }
 
-      accountTypes.forEach(type -> {
+      for (MarketDataProto.AccountType type : accountTypes) {
         MarketDataProto.Instrument.Builder builder =
             MarketDataProto.Instrument.newBuilder()
                 .setEventType(eventType)
@@ -307,7 +312,7 @@ public class DownloadMarketTransactions {
         putIfNotNull(builder, "priorityOverride", priorityOverride);
 
         portfolio.addInstruments(builder.build());
-      });
+      }
     }
 
     return portfolio.build();
@@ -521,7 +526,7 @@ public class DownloadMarketTransactions {
 
   static void main() {
     MarketDataProto.Portfolio portfolio;
-    portfolio = downloadMarketTransactions("/var/mkt-data-b.txt", MarketDataProto.EventType.ET_BUY);
+    /*portfolio = downloadMarketTransactions("/var/mkt-data-b.txt", MarketDataProto.EventType.ET_BUY);
     System.out.println(portfolio);
 
     portfolio =
@@ -542,7 +547,7 @@ public class DownloadMarketTransactions {
     for (MarketDataProto.Instrument instrument : portfolio.getInstrumentsList()) {
       totalDividend += instrument.getTicker().getData(0).getPrice();
     }
-    System.out.println("totalDividend for n => $" + totalDividend);
+    System.out.println("totalDividend for n => $" + totalDividend);*/
 
     portfolio = downloadMarketCorporateActions("/var/mkt-data-corp-actions-acb.txt");
     System.out.println(portfolio);
