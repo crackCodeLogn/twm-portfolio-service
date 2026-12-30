@@ -36,7 +36,7 @@ import org.apache.commons.lang3.math.NumberUtils;
 @Slf4j
 @Getter
 @Setter
-public class DataNode {
+public final class DataNode {
 
   private final MarketDataProto.Instrument instrument;
   private final Map<
@@ -93,7 +93,7 @@ public class DataNode {
    * logic shown here</a> <br>
    * Restricted access to {@link DataList}
    */
-  protected void computeAcb(Map<String, Map<MarketDataProto.AccountType, DataList>> marketData) {
+  void computeAcb(Map<String, Map<MarketDataProto.AccountType, DataList>> marketData) {
     if (oneTimeProcessed) {
       throw new IllegalStateException("acb already been computed once, cannot process twice");
     }
@@ -474,7 +474,7 @@ public class DataNode {
    * Restricted access to {@link DataList}
    */
   @Deprecated
-  protected void computeAcb() {
+  private void computeAcb() {
     throw new UnsupportedOperationException("This feature is no longer supported.");
     /*
     double totalAcb, acbU;

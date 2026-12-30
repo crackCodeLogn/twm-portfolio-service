@@ -1,5 +1,6 @@
 package com.vv.personal.twm.portfolio.service.impl;
 
+import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_CHILD_TICKER;
 import static com.vv.personal.twm.portfolio.util.SanitizerUtil.sanitizeAndFormat2Double;
 import static com.vv.personal.twm.portfolio.util.SanitizerUtil.sanitizeAndFormat6Double;
 import static com.vv.personal.twm.portfolio.util.SanitizerUtil.sanitizeDouble;
@@ -19,6 +20,7 @@ import com.vv.personal.twm.portfolio.model.market.DataList;
 import com.vv.personal.twm.portfolio.model.market.DataNode;
 import com.vv.personal.twm.portfolio.model.market.DividendRecord;
 import com.vv.personal.twm.portfolio.model.market.SellRecord;
+import com.vv.personal.twm.portfolio.model.market.TickerDependenciesDag;
 import com.vv.personal.twm.portfolio.model.tracking.ProgressTracker;
 import com.vv.personal.twm.portfolio.remote.feign.CalcPythonEngine;
 import com.vv.personal.twm.portfolio.remote.feign.MarketDataCrdbServiceFeign;
@@ -107,6 +109,8 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
 
   // Holds map of ticker x (map of account type x doubly linked list nodes of transactions done)
   private final Map<String, Map<MarketDataProto.AccountType, DataList>> marketData;
+  private final Map<MarketDataProto.AccountType, TickerDependenciesDag>
+      accountTypeTickerDependenciesDagMap;
   private final Map<
           String, Map<MarketDataProto.AccountType, TreeMap<Integer, List<DividendRecord>>>>
       imntDividendsMap;
@@ -176,6 +180,7 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
       MarketDataCrdbServiceFeign marketDataCrdbServiceFeign,
       ShutdownManager shutdownManager) {
     marketData = new ConcurrentHashMap<>();
+    accountTypeTickerDependenciesDagMap = new ConcurrentHashMap<>();
     imntDividendsMap = new ConcurrentHashMap<>();
     imntSellRecordMap = new ConcurrentHashMap<>();
     dateDividendsMap = new ConcurrentHashMap<>();
@@ -226,21 +231,17 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
     populate(
         extractMarketPortfolioDataService
             .extractMarketPortfolioData(MarketDataProto.EventType.ET_BUY)
-            .getPortfolio());
+            .portfolio());
     // then populate the sell side
     populate(
         extractMarketPortfolioDataService
             .extractMarketPortfolioData(MarketDataProto.EventType.ET_SELL)
-            .getPortfolio());
+            .portfolio());
     // populate the corp actions
     populate(
         extractMarketPortfolioDataService
             .extractMarketPortfolioDataForCorporateActionsImpactingAcb()
-            .getPortfolio());
-    // todo - need to capture the child tickers as well from this above list - for loading in
-    // warehouse....
-    // generate graph
-    // action
+            .portfolio());
 
     progressTrackerService.publishProgressTracker(
         CLIENT_VIVEK, ProgressTracker.LOADING_MARKET_COMPUTE_ACB);
@@ -252,15 +253,15 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
     populateDividends(
         extractMarketPortfolioDataService
             .extractMarketPortfolioDividendData(MarketDataProto.AccountType.TFSA)
-            .getPortfolio());
+            .portfolio());
     populateDividends(
         extractMarketPortfolioDataService
             .extractMarketPortfolioDividendData(MarketDataProto.AccountType.NR)
-            .getPortfolio());
+            .portfolio());
     populateDividends(
         extractMarketPortfolioDataService
             .extractMarketPortfolioDividendData(MarketDataProto.AccountType.FHSA)
-            .getPortfolio());
+            .portfolio());
     allDividends.sort(Comparator.comparingInt(DividendRecord::date));
 
     // download registered contributions made to tfsa/fhsa
@@ -268,12 +269,12 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
         MarketDataProto.AccountType.TFSA,
         extractMarketPortfolioDataService
             .extractRegisteredContributionsData(MarketDataProto.AccountType.TFSA)
-            .getPortfolio());
+            .portfolio());
     registeredAccountContributions.put(
         MarketDataProto.AccountType.FHSA,
         extractMarketPortfolioDataService
             .extractRegisteredContributionsData(MarketDataProto.AccountType.FHSA)
-            .getPortfolio());
+            .portfolio());
 
     // load analysis data for imnts which are bought
     progressTrackerService.publishProgressTracker(
@@ -446,6 +447,7 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
   public void clear() {
     log.warn("Initiating complete market data clearing");
     marketData.clear();
+    accountTypeTickerDependenciesDagMap.clear();
     imntDividendsMap.clear();
     imntSellRecordMap.clear();
     dateDividendsMap.clear();
@@ -1528,6 +1530,18 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
                 imnt);
           }
           dataListMap.get(instrument.getAccountType()).offerBlock(imnt);
+
+          TickerDependenciesDag dag =
+              accountTypeTickerDependenciesDagMap.computeIfAbsent(
+                  instrument.getAccountType(), _ -> new TickerDependenciesDag());
+
+          String parentTicker = instrument.getTicker().getSymbol();
+          String childTicker = instrument.getMetaDataMap().get(KEY_CHILD_TICKER);
+          if (!StringUtils.isEmpty(childTicker)) {
+            dag.addDependentOn(childTicker, parentTicker);
+          } else {
+            dag.addSymbol(parentTicker);
+          }
         });
   }
 
@@ -1665,15 +1679,18 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
   }
 
   void computeAcb() {
-    throw new UnsupportedOperationException("work in progress");
-    /*
-    marketData
-        .values()
-        .forEach(collection -> {
-          for (DataList dataList : collection.values()) {
-            dataList.computeAcb(marketData);
-          }
-        });*/
+    for (Map.Entry<MarketDataProto.AccountType, TickerDependenciesDag> entry :
+        accountTypeTickerDependenciesDagMap.entrySet()) {
+      MarketDataProto.AccountType type = entry.getKey();
+      TickerDependenciesDag dag = entry.getValue();
+
+      List<String> orderedSymbols = dag.getProcessingOrder();
+      log.info("{} >>> {}", type, orderedSymbols); // todo - debug
+      for (String symbol : orderedSymbols) {
+        marketData.get(symbol).get(type).process();
+        marketData.get(symbol).get(type).computeAcb(marketData);
+      }
+    }
   }
 
   void computePnL() {

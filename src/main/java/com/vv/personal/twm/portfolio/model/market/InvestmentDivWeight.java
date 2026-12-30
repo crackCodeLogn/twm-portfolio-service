@@ -18,7 +18,7 @@ import lombok.ToString;
  */
 @Setter
 @Getter
-public class InvestmentDivWeight {
+public final class InvestmentDivWeight {
 
   private final Map<MarketDataProto.AccountType, List<Allocation>> highValueTickerMap;
   private final Map<MarketDataProto.AccountType, List<Allocation>> highDivTickerMap;

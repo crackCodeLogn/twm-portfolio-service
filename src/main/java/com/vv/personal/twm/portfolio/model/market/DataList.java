@@ -23,7 +23,7 @@ import lombok.extern.slf4j.Slf4j;
  */
 @Slf4j
 @Getter
-public class DataList {
+public final class DataList {
 
   private DataNode head;
   private DataNode tail;
@@ -45,7 +45,7 @@ public class DataList {
   }
 
   /**
-   * NO ACB COMPUTE YET! <br>
+   * NO ACB COMPUTE YET, thus no synth block gen for child tickers! <br>
    * Offer the blocks to the pq only. Replaces {@link #addBlock(MarketDataProto.Instrument)}, but
    * not stand-alone, the {@link #process()} needs to be invoked after all blocks have been offered.
    * <br>
@@ -62,7 +62,7 @@ public class DataList {
   }
 
   /**
-   * NO ACB COMPUTE YET! <br>
+   * NO ACB COMPUTE YET, thus no synth block gen for child tickers! <br>
    * Actual method to flush the queue and create the actual links for the linked-list. <br>
    * Not to be invoked if {@link #pendingBlockQueue} is empty. <br>
    *

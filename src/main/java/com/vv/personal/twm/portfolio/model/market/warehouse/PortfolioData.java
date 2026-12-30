@@ -1,23 +1,10 @@
 package com.vv.personal.twm.portfolio.model.market.warehouse;
 
 import com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDataProto;
-import lombok.Getter;
 
 /**
  * @author Vivek
  * @since 2023-11-24
+ * @overhaul 2026-12-29
  */
-@Getter
-public class PortfolioData {
-
-  private final MarketDataProto.Portfolio portfolio;
-
-  public PortfolioData(MarketDataProto.Portfolio portfolio) {
-    this.portfolio = portfolio;
-  }
-
-  @Override
-  public String toString() {
-    return portfolio.toString();
-  }
-}
+public record PortfolioData(MarketDataProto.Portfolio portfolio) {}
