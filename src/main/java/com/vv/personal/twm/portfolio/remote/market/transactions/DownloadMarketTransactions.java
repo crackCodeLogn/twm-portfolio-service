@@ -1,5 +1,6 @@
 package com.vv.personal.twm.portfolio.remote.market.transactions;
 
+import static com.vv.personal.twm.portfolio.constants.GlobalConstants.DELIMITER_PIPE;
 import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_CHILD_ACB_PCT;
 import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_CHILD_RATIO_QTY;
 import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_CHILD_TICKER;
@@ -11,16 +12,18 @@ import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_ROC_TO
 import static com.vv.personal.twm.portfolio.util.SanitizerUtil.*;
 
 import com.google.common.collect.ImmutableMap;
+import com.google.common.collect.Sets;
 import com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDataProto;
 import com.vv.personal.twm.portfolio.util.CountryUtil;
 import com.vv.personal.twm.portfolio.util.CsvDownloaderUtil;
 import com.vv.personal.twm.portfolio.util.CurrencyUtil;
 import com.vv.personal.twm.portfolio.util.DateFormatUtil;
 import com.vv.personal.twm.portfolio.util.TextReaderUtil;
-import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 
@@ -31,7 +34,14 @@ import org.apache.commons.lang3.StringUtils;
 @Slf4j
 public class DownloadMarketTransactions {
 
-  private static final Map<String, String> customTickerSymbolMap =
+  private static final Set<MarketDataProto.EventType>
+      EVENT_TYPES_TO_IGNORE_ACCOUNT_TYPE_IN_ORDER_ID =
+          Sets.newHashSet(
+              MarketDataProto.EventType.ET_BUY,
+              MarketDataProto.EventType.ET_SELL,
+              MarketDataProto.EventType.ET_DIV);
+
+  private static final Map<String, String> CUSTOM_TICKER_SYMBOL_MAP =
       ImmutableMap.<String, String>builder()
           .put("BEP.UN", "BEP-UN")
           .put("BIP.UN", "BIP-UN")
@@ -47,7 +57,7 @@ public class DownloadMarketTransactions {
           .put("TECK.B", "TECK-B")
           .build();
 
-  private static final Map<String, String> stkExchangeMap =
+  private static final Map<String, String> STK_EXCHANGE_MAP =
       ImmutableMap.<String, String>builder().put("ALV", "V").put("AFM", "V").build();
 
   public static MarketDataProto.Portfolio downloadMarketTransactions(
@@ -278,14 +288,19 @@ public class DownloadMarketTransactions {
       String priorityOverride = getNullableString(parts, "PriorityOverride", columnIndexMap);
       String notes = parts.get(columnIndexMap.get("Notes"));
 
-      List<MarketDataProto.AccountType> accountTypes = new ArrayList<>(4);
-      if (StringUtils.isEmpty(accountType)) { // applicable to all 3 account types
-        accountTypes.addAll(CountryUtil.getAccountTypesForCountry(ccd));
-      } else {
-        accountTypes.add(MarketDataProto.AccountType.valueOf(accountType));
+      if (StringUtils.isEmpty(accountType)) {
+        throw new IllegalArgumentException("AccountType cannot be empty, violating: " + orderId);
       }
+      List<MarketDataProto.AccountType> accountTypes =
+          Arrays.stream(StringUtils.split(accountType, DELIMITER_PIPE))
+              .map(MarketDataProto.AccountType::valueOf)
+              .toList();
 
       for (MarketDataProto.AccountType type : accountTypes) {
+        if (!EVENT_TYPES_TO_IGNORE_ACCOUNT_TYPE_IN_ORDER_ID.contains(eventType)) {
+          orderId = String.format("%s-%s", orderId, type);
+        }
+
         MarketDataProto.Instrument.Builder builder =
             MarketDataProto.Instrument.newBuilder()
                 .setEventType(eventType)
@@ -300,7 +315,6 @@ public class DownloadMarketTransactions {
                         .addData(MarketDataProto.Value.newBuilder().setDate(effectiveDate).build())
                         .build());
 
-        putIfNotNull(builder, "accountType", accountType);
         putIfNotNull(builder, KEY_CHILD_TICKER, childTicker);
         putIfNotNull(builder, KEY_CHILD_RATIO_QTY, ratio); // parsed to double on compute
         putIfNotNull(builder, KEY_ROC_PER_SHARE, rocPerShare);
@@ -507,13 +521,13 @@ public class DownloadMarketTransactions {
   private static String getSymbol(String imntCode, MarketDataProto.Country country) {
     imntCode = imntCode.strip();
     // custom ticker symbol mapping
-    if (customTickerSymbolMap.containsKey(imntCode)) {
-      imntCode = customTickerSymbolMap.get(imntCode);
+    if (CUSTOM_TICKER_SYMBOL_MAP.containsKey(imntCode)) {
+      imntCode = CUSTOM_TICKER_SYMBOL_MAP.get(imntCode);
     }
 
     String tickerExtension =
-        stkExchangeMap.containsKey(imntCode)
-            ? stkExchangeMap.get(imntCode)
+        STK_EXCHANGE_MAP.containsKey(imntCode)
+            ? STK_EXCHANGE_MAP.get(imntCode)
             : CountryUtil.getExtension(country);
     return tickerExtension.isEmpty() ? imntCode : String.format("%s.%s", imntCode, tickerExtension);
   }
