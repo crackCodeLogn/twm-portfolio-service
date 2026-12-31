@@ -490,6 +490,7 @@ public class DownloadMarketTransactions {
       boolean isManufactured) {
     return MarketDataProto.Instrument.newBuilder()
         .setAccountType(accountType)
+        .setEventType(MarketDataProto.EventType.ET_DIV)
         .setTicker(
             MarketDataProto.Ticker.newBuilder()
                 .setSymbol(symbol)
