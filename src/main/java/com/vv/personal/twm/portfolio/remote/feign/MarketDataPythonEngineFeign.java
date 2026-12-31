@@ -3,6 +3,7 @@ package com.vv.personal.twm.portfolio.remote.feign;
 import static com.vv.personal.twm.portfolio.constants.GlobalConstants.MARKET_DATA_PYTHON_ENGINE_FEIGN_NAME;
 
 import com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDataProto;
+import com.vv.personal.twm.ping.remote.feign.PingFeign;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -12,7 +13,7 @@ import org.springframework.web.bind.annotation.PathVariable;
  * @since 2023-11-24
  */
 @FeignClient(MARKET_DATA_PYTHON_ENGINE_FEIGN_NAME)
-public interface MarketDataPythonEngineFeign {
+public interface MarketDataPythonEngineFeign extends PingFeign {
 
   @GetMapping("/mkt/{countryCode}/ticker/name/{symbol}")
   String getTickerNameWithoutCountryCode(
