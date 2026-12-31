@@ -24,5 +24,8 @@ public final class GlobalConstants {
   public static final String KEY_CHILD_RATIO_QTY = "ratio";
   public static final String KEY_CHILD_TICKER = "childTicker";
 
+  // string constants
+  public static final String DELIMITER_PIPE = "|";
+
   private GlobalConstants() {}
 }

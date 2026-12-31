@@ -1,5 +1,6 @@
 package com.vv.personal.twm.portfolio.service.impl;
 
+import static com.vv.personal.twm.portfolio.constants.GlobalConstants.DELIMITER_PIPE;
 import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_CHILD_TICKER;
 import static com.vv.personal.twm.portfolio.util.SanitizerUtil.sanitizeAndFormat2Double;
 import static com.vv.personal.twm.portfolio.util.SanitizerUtil.sanitizeAndFormat6Double;
@@ -658,7 +659,7 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
         .forEach(kv -> {
           List<String> vals = new ArrayList<>(kv.size());
           kv.forEach((k, v) -> vals.add(String.format("%s=%s", k, v)));
-          valuations.add(StringUtils.join(vals, "|"));
+          valuations.add(StringUtils.join(vals, DELIMITER_PIPE));
         });
     return valuations;
   }
@@ -1146,9 +1147,9 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
       String imntsScope) {
     log.info("Preparing data for invoking portfolio optimizer for {}", accountType);
     Set<String> exemptInstruments = new HashSet<>();
-    Collections.addAll(exemptInstruments, StringUtils.split(ignoreImnts, "|"));
+    Collections.addAll(exemptInstruments, StringUtils.split(ignoreImnts, DELIMITER_PIPE));
     Set<String> forcedInstruments = new HashSet<>();
-    Collections.addAll(forcedInstruments, StringUtils.split(forceImnts, "|"));
+    Collections.addAll(forcedInstruments, StringUtils.split(forceImnts, DELIMITER_PIPE));
     final boolean isForcedCash = forceCash > 0.0;
 
     List<String> accountTypeImnts =
@@ -1442,7 +1443,7 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
                 "TotalBookCost",
                 "TotalCurrentCost",
                 "PnL"),
-            "|"));
+            DELIMITER_PIPE));
 
     unrealizedImntPnLMap.forEach((imnt, accountTypeMap) ->
         accountTypeMap
@@ -1472,7 +1473,7 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
                               sanitizeAndFormat6Double(
                                   currentValuationPnL - investmentActual) // pnl
                               ),
-                          "|"));
+                          DELIMITER_PIPE));
                 }
               }
             }));
@@ -1685,7 +1686,7 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
       TickerDependenciesDag dag = entry.getValue();
 
       List<String> orderedSymbols = dag.getProcessingOrder();
-      log.info("{} >>> {}", type, orderedSymbols); // todo - debug
+      log.info("{} >>> {}", type, orderedSymbols);
       for (String symbol : orderedSymbols) {
         marketData.get(symbol).get(type).process();
         marketData.get(symbol).get(type).computeAcb(marketData);
