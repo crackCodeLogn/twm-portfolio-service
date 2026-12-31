@@ -18,6 +18,7 @@ class EventTypePriorityTest {
     assertThat(EventTypePriority.getPriority(MarketDataProto.EventType.ET_BUY)).isEqualTo(0);
     assertThat(EventTypePriority.getPriority(MarketDataProto.EventType.ET_DERIVED_BUY))
         .isEqualTo(1);
+    assertThat(EventTypePriority.getPriority(MarketDataProto.EventType.ET_SPLIT)).isEqualTo(2);
     assertThat(EventTypePriority.getPriority(MarketDataProto.EventType.ET_ROC)).isEqualTo(2);
     assertThat(EventTypePriority.getPriority(MarketDataProto.EventType.ET_SPINOFF_FMV))
         .isEqualTo(3);

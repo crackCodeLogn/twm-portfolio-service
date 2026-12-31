@@ -72,6 +72,7 @@ public final class DataNode {
             .put(MarketDataProto.EventType.ET_DERIVED_BUY, _ -> computeDerivedBuy())
             .put(MarketDataProto.EventType.ET_SELL, _ -> computeSell())
             .put(MarketDataProto.EventType.ET_ROC, _ -> computeRoc())
+            .put(MarketDataProto.EventType.ET_SPLIT, _ -> computeSplit())
             .put(MarketDataProto.EventType.ET_SPINOFF_PCT, this::computeSpinOffPct)
             .put(MarketDataProto.EventType.ET_SPINOFF_FMV, this::computeSpinOffFmv)
             .build();
@@ -389,6 +390,55 @@ public final class DataNode {
       throw e;
     } catch (Exception e) {
       log.error("Failed during node imnt compute acb of ROC", e);
+    }
+
+    return Collections.emptyList();
+  }
+
+  private List<Double> computeSplit() {
+    if (prev == null) throw new IllegalStateException("Cannot have first node as non-buy");
+    if (!instrument.getMetaDataMap().containsKey(KEY_CHILD_RATIO_QTY)
+        || !NumberUtils.isParsable(instrument.getMetaDataMap().get(KEY_CHILD_RATIO_QTY))) {
+      throw new IllegalStateException("Cannot process Split with missing 1 key in metadata map");
+    }
+
+    double qty, totalAcb, acbU;
+    List<Double> result = Lists.newArrayList(0.0, 0.0, 0.0);
+
+    try {
+      if (DoubleMathUtil.gt(runningQuantity, 0.0)) {
+        log.warn(
+            "Will be ignoring the quantity [{}] present in Split corp action event for {}",
+            runningQuantity,
+            getImntSymbol());
+      }
+
+      if (DoubleMathUtil.gt(getImntPrice(), 0.0)) {
+        log.warn(
+            "Will be ignoring the price [{}] present in Split corp action event for {}",
+            getImntPrice(),
+            getImntSymbol());
+      }
+
+      double childRatioQty =
+          Double.parseDouble(instrument.getMetaDataMap().get(KEY_CHILD_RATIO_QTY));
+      if (DoubleMathUtil.lte(childRatioQty, 0.0) || DoubleMathUtil.eq(childRatioQty, 1.0)) {
+        throw new IllegalStateException("Cannot process Split with child ratio qty being invalid");
+      }
+
+      // Split only impacts qty, not acb
+      qty = prev.getRunningQuantity() * childRatioQty;
+      totalAcb = prev.getAcb().getTotalAcb();
+      acbU = totalAcb / qty;
+
+      result.set(0, totalAcb);
+      result.set(1, acbU);
+      result.set(2, qty);
+      return result;
+    } catch (IllegalStateException e) {
+      throw e;
+    } catch (Exception e) {
+      log.error("Failed during node imnt compute acb of Split", e);
     }
 
     return Collections.emptyList();

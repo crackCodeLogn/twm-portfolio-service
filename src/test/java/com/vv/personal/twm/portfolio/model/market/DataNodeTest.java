@@ -7,6 +7,7 @@ import static com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDat
 import static com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDataProto.EventType.ET_SELL;
 import static com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDataProto.EventType.ET_SPINOFF_FMV;
 import static com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDataProto.EventType.ET_SPINOFF_PCT;
+import static com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDataProto.EventType.ET_SPLIT;
 import static com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDataProto.EventType.UNRECOGNIZED;
 import static com.vv.personal.twm.portfolio.TestConstants.DELTA_PRECISION;
 import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_CHILD_ACB_PCT;
@@ -1916,6 +1917,160 @@ class DataNodeTest {
     assertTrue(thirdNode.getPnlSoldQty().isPresent());
     assertEquals(10.0, thirdNode.getPnlSoldQty().get(), DELTA_PRECISION);
     assertThat(thirdNode.isClosingPositionNode()).isTrue();
+  }
+
+  @Test
+  void illegalSplit_FirstNode() {
+    assertThatThrownBy(
+            () -> {
+              MarketDataProto.Instrument firstImnt =
+                  generateInstrument(10, 50.1, ET_SPLIT); // this price is the price paid
+
+              DataNode firstNode = new DataNode(firstImnt);
+              firstNode.computeAcb(marketData);
+            })
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("Cannot have first node as non-buy");
+  }
+
+  @Test
+  void illegalSplit_MissingSplitKeysInMetadataMap() {
+    assertThatThrownBy(
+            () -> {
+              MarketDataProto.Instrument firstImnt =
+                  generateInstrument(
+                      10, 50.1, MarketDataProto.EventType.ET_BUY); // this price is the price paid
+              MarketDataProto.Instrument secondImnt =
+                  generateInstrument(20, 100, ET_SPLIT); // this price is the price paid
+
+              DataNode firstNode = new DataNode(firstImnt);
+              DataNode secondNode = new DataNode(secondImnt);
+
+              firstNode.setNext(secondNode);
+              secondNode.setPrev(firstNode);
+
+              firstNode.computeAcb(marketData);
+              secondNode.computeAcb(marketData);
+            })
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("Cannot process Split with missing 1 key in metadata map");
+  }
+
+  @Test
+  void illegalSplit_InvalidRatio1() {
+    assertThatThrownBy(
+            () -> {
+              MarketDataProto.Instrument firstImnt =
+                  generateInstrument(
+                      10, 50.1, MarketDataProto.EventType.ET_BUY); // this price is the price paid
+              MarketDataProto.Instrument secondImnt = generateInstrument(0.01, 10, ET_SPLIT);
+              secondImnt = addMetadataMap(secondImnt, Map.of(KEY_CHILD_RATIO_QTY, "-0.56"));
+
+              DataNode firstNode = new DataNode(firstImnt);
+              DataNode secondNode = new DataNode(secondImnt);
+
+              firstNode.setNext(secondNode);
+              secondNode.setPrev(firstNode);
+
+              firstNode.computeAcb(marketData);
+              secondNode.computeAcb(marketData);
+            })
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("Cannot process Split with child ratio qty being invalid");
+  }
+
+  @Test
+  void illegalSplit_InvalidRatio2() {
+    assertThatThrownBy(
+            () -> {
+              MarketDataProto.Instrument firstImnt =
+                  generateInstrument(
+                      10, 50.1, MarketDataProto.EventType.ET_BUY); // this price is the price paid
+              MarketDataProto.Instrument secondImnt = generateInstrument(0.01, 10, ET_SPLIT);
+              secondImnt = addMetadataMap(secondImnt, Map.of(KEY_CHILD_RATIO_QTY, "-0.0"));
+
+              DataNode firstNode = new DataNode(firstImnt);
+              DataNode secondNode = new DataNode(secondImnt);
+
+              firstNode.setNext(secondNode);
+              secondNode.setPrev(firstNode);
+
+              firstNode.computeAcb(marketData);
+              secondNode.computeAcb(marketData);
+            })
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("Cannot process Split with child ratio qty being invalid");
+  }
+
+  @Test
+  void illegalSplit_InvalidRatio3() {
+    assertThatThrownBy(
+            () -> {
+              MarketDataProto.Instrument firstImnt =
+                  generateInstrument(
+                      10, 50.1, MarketDataProto.EventType.ET_BUY); // this price is the price paid
+              MarketDataProto.Instrument secondImnt = generateInstrument(0.01, 10, ET_SPLIT);
+              secondImnt = addMetadataMap(secondImnt, Map.of(KEY_CHILD_RATIO_QTY, "1.0"));
+
+              DataNode firstNode = new DataNode(firstImnt);
+              DataNode secondNode = new DataNode(secondImnt);
+
+              firstNode.setNext(secondNode);
+              secondNode.setPrev(firstNode);
+
+              firstNode.computeAcb(marketData);
+              secondNode.computeAcb(marketData);
+            })
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("Cannot process Split with child ratio qty being invalid");
+  }
+
+  @Test
+  void legalSplit1_RatioGt1() {
+    MarketDataProto.Instrument firstImnt =
+        generateInstrument(
+            10, 50.1, MarketDataProto.EventType.ET_BUY); // this price is the price paid
+    MarketDataProto.Instrument secondImnt =
+        generateInstrument(0.01, 10, ET_SPLIT); // this price is the price paid
+    secondImnt = addMetadataMap(secondImnt, Map.of(KEY_CHILD_RATIO_QTY, "2.0"));
+
+    DataNode firstNode = new DataNode(firstImnt);
+    DataNode secondNode = new DataNode(secondImnt);
+
+    firstNode.setNext(secondNode);
+    secondNode.setPrev(firstNode);
+
+    firstNode.computeAcb(marketData);
+    secondNode.computeAcb(marketData);
+    assertEquals(20, secondNode.getRunningQuantity(), DELTA_PRECISION);
+    assertEquals(50.1, secondNode.getAcb().getTotalAcb(), DELTA_PRECISION);
+    assertEquals(2.505, secondNode.getAcb().getAcbPerUnit(), DELTA_PRECISION);
+    assertThat(secondNode.getPnl()).isEmpty();
+    assertTrue(secondNode.getPnlSoldQty().isEmpty());
+  }
+
+  @Test
+  void legalSplit1_RatioLt1() {
+    MarketDataProto.Instrument firstImnt =
+        generateInstrument(
+            10, 50.1, MarketDataProto.EventType.ET_BUY); // this price is the price paid
+    MarketDataProto.Instrument secondImnt =
+        generateInstrument(0.01, 10, ET_SPLIT); // this price is the price paid
+    secondImnt = addMetadataMap(secondImnt, Map.of(KEY_CHILD_RATIO_QTY, "0.20"));
+
+    DataNode firstNode = new DataNode(firstImnt);
+    DataNode secondNode = new DataNode(secondImnt);
+
+    firstNode.setNext(secondNode);
+    secondNode.setPrev(firstNode);
+
+    firstNode.computeAcb(marketData);
+    secondNode.computeAcb(marketData);
+    assertEquals(2, secondNode.getRunningQuantity(), DELTA_PRECISION);
+    assertEquals(50.1, secondNode.getAcb().getTotalAcb(), DELTA_PRECISION);
+    assertEquals(25.05, secondNode.getAcb().getAcbPerUnit(), DELTA_PRECISION);
+    assertThat(secondNode.getPnl()).isEmpty();
+    assertTrue(secondNode.getPnlSoldQty().isEmpty());
   }
 
   // this doesn't cover a new unknown event type, its the default UNRECOGNIZED one which proto gens

@@ -14,6 +14,7 @@ public final class EventTypePriority {
       ImmutableMap.<MarketDataProto.EventType, Integer>builder()
           .put(MarketDataProto.EventType.ET_BUY, 0)
           .put(MarketDataProto.EventType.ET_DERIVED_BUY, 1)
+          .put(MarketDataProto.EventType.ET_SPLIT, 2)
           .put(MarketDataProto.EventType.ET_ROC, 2)
           .put(MarketDataProto.EventType.ET_SPINOFF_FMV, 3)
           .put(MarketDataProto.EventType.ET_SPINOFF_PCT, 3)
