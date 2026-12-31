@@ -192,6 +192,17 @@ public final class DataNode {
       String childTickerSymbol = instrument.getMetaDataMap().get(KEY_CHILD_TICKER);
       // SPINOFF_PCT doesn't impact parent qty
       qty = prev.getRunningQuantity();
+      if (DoubleMathUtil.eq(qty, 0.0)) { // todo - write test
+        log.warn(
+            "SPINOFF_PCT action for {}x{} encountered when the previous node had a 0.0 qty, thus bypassing SPINOFF_PCT specific compute",
+            getImntSymbol(),
+            getAccountType());
+        result.set(0, prev.getAcb().getTotalAcb());
+        result.set(1, prev.getAcb().getAcbPerUnit());
+        result.set(2, prev.getRunningQuantity());
+        return result;
+      }
+
       double prevAcb = prev.getAcb().getTotalAcb();
       double movedAcb = prevAcb * childAcbPct;
       double childQty = qty * childRatioQty;
@@ -282,6 +293,17 @@ public final class DataNode {
       double fmvPerChild = Double.parseDouble(instrument.getMetaDataMap().get(KEY_FMV_PER_CHILD));
       // SPINOFF_FMV doesn't impact parent qty
       qty = prev.getRunningQuantity();
+      if (DoubleMathUtil.eq(qty, 0.0)) { // todo - write test
+        log.warn(
+            "SPINOFF_FMV action for {}x{} encountered when the previous node had a 0.0 qty, thus bypassing SPINOFF_FMV specific compute",
+            getImntSymbol(),
+            getAccountType());
+        result.set(0, prev.getAcb().getTotalAcb());
+        result.set(1, prev.getAcb().getAcbPerUnit());
+        result.set(2, prev.getRunningQuantity());
+        return result;
+      }
+
       double prevAcb = prev.getAcb().getTotalAcb();
       double childQty = qty * childRatioQty;
       double childCost = childQty * fmvPerChild;
@@ -350,7 +372,18 @@ public final class DataNode {
             runningQuantity,
             getImntSymbol());
       }
+
       qty = prev.getRunningQuantity();
+      if (DoubleMathUtil.eq(qty, 0.0)) { // todo - write test
+        log.warn(
+            "ROC action for {}x{} encountered when the previous node had a 0.0 qty, thus bypassing ROC specific compute",
+            getImntSymbol(),
+            getAccountType());
+        result.set(0, prev.getAcb().getTotalAcb());
+        result.set(1, prev.getAcb().getAcbPerUnit());
+        result.set(2, prev.getRunningQuantity());
+        return result;
+      }
 
       if (DoubleMathUtil.gt(getImntPrice(), 0.0)) {
         log.warn(
@@ -427,6 +460,7 @@ public final class DataNode {
       }
 
       // Split only impacts qty, not acb
+      // Split will allow a clean replication of prev block even if it was a position with 0.0 qty
       qty = prev.getRunningQuantity() * childRatioQty;
       totalAcb = prev.getAcb().getTotalAcb();
       acbU = totalAcb / qty;
@@ -598,15 +632,19 @@ public final class DataNode {
         runningQuantity > 0 ? totalAcb / runningQuantity : 0.0; // looks like position closure if 0 */
   }
 
-  public String getImntSymbol() {
+  private String getImntSymbol() {
     return instrument.getTicker().getSymbol();
   }
 
-  public int getDate() {
+  int getDate() {
     return instrument.getTicker().getData(0).getDate();
   }
 
-  public double getImntPrice() {
+  private double getImntPrice() {
     return instrument.getTicker().getData(0).getPrice();
+  }
+
+  private MarketDataProto.AccountType getAccountType() {
+    return instrument.getAccountType();
   }
 }
