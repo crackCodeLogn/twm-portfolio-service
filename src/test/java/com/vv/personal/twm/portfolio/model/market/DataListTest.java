@@ -7,6 +7,7 @@ import static com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDat
 import static com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDataProto.EventType.ET_SELL;
 import static com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDataProto.EventType.ET_SPINOFF_FMV;
 import static com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDataProto.EventType.ET_SPINOFF_PCT;
+import static com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDataProto.EventType.ET_SPLIT;
 import static com.vv.personal.twm.portfolio.TestConstants.DELTA_PRECISION;
 import static com.vv.personal.twm.portfolio.TestConstants.DELTA_PRECISION2;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -350,7 +351,7 @@ class DataListTest {
     assertThatThrownBy(() -> dataList.process())
         .isInstanceOf(UnsupportedOperationException.class)
         .hasMessage(
-            "Does not allow short selling of instruments yet! First node needs to be either BUY|DERIVED_BUY");
+            "Does not allow short selling of instruments yet! First node needs to be either BUY|DERIVED_BUY. Offending imnt: TEST.TOxTFSA");
   }
 
   @Test
@@ -366,7 +367,7 @@ class DataListTest {
     assertThatThrownBy(() -> dataList.process())
         .isInstanceOf(UnsupportedOperationException.class)
         .hasMessage(
-            "Does not allow short selling of instruments yet! First node needs to be either BUY|DERIVED_BUY");
+            "Does not allow short selling of instruments yet! First node needs to be either BUY|DERIVED_BUY. Offending imnt: TEST.TOxTFSA");
   }
 
   @Test
@@ -382,7 +383,7 @@ class DataListTest {
     assertThatThrownBy(() -> dataList.process())
         .isInstanceOf(UnsupportedOperationException.class)
         .hasMessage(
-            "Does not allow short selling of instruments yet! First node needs to be either BUY|DERIVED_BUY");
+            "Does not allow short selling of instruments yet! First node needs to be either BUY|DERIVED_BUY. Offending imnt: TEST.TOxTFSA");
   }
 
   @Test
@@ -398,7 +399,7 @@ class DataListTest {
     assertThatThrownBy(() -> dataList.process())
         .isInstanceOf(UnsupportedOperationException.class)
         .hasMessage(
-            "Does not allow short selling of instruments yet! First node needs to be either BUY|DERIVED_BUY");
+            "Does not allow short selling of instruments yet! First node needs to be either BUY|DERIVED_BUY. Offending imnt: TEST.TOxTFSA");
   }
 
   @Test
@@ -414,7 +415,23 @@ class DataListTest {
     assertThatThrownBy(() -> dataList.process())
         .isInstanceOf(UnsupportedOperationException.class)
         .hasMessage(
-            "Does not allow short selling of instruments yet! First node needs to be either BUY|DERIVED_BUY");
+            "Does not allow short selling of instruments yet! First node needs to be either BUY|DERIVED_BUY. Offending imnt: TEST.TOxTFSA");
+  }
+
+  @Test
+  void process_Fail_BadFirstNode6() {
+    dataList.offerBlock(
+        TestInstrument.builder()
+            .qty(100)
+            .price(3000)
+            .date(20260307)
+            .eventType(ET_SPLIT)
+            .build()
+            .getInstrument());
+    assertThatThrownBy(() -> dataList.process())
+        .isInstanceOf(UnsupportedOperationException.class)
+        .hasMessage(
+            "Does not allow short selling of instruments yet! First node needs to be either BUY|DERIVED_BUY. Offending imnt: TEST.TOxTFSA");
   }
 
   // also tests the order of removal from pq, based on dates

@@ -85,7 +85,10 @@ public final class DataList {
             && dataNode.getInstrument().getEventType()
                 != MarketDataProto.EventType.ET_DERIVED_BUY) {
           throw new UnsupportedOperationException(
-              "Does not allow short selling of instruments yet! First node needs to be either BUY|DERIVED_BUY");
+              "Does not allow short selling of instruments yet! First node needs to be either BUY|DERIVED_BUY. Offending imnt: "
+                  + dataNode.getInstrument().getTicker().getSymbol()
+                  + "x"
+                  + dataNode.getInstrument().getAccountType());
         }
 
         head = dataNode;
