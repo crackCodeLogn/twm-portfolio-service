@@ -5,6 +5,7 @@ import com.vv.personal.twm.portfolio.service.CompleteBankDataService;
 import com.vv.personal.twm.portfolio.service.CompleteMarketDataService;
 import com.vv.personal.twm.portfolio.service.InstrumentMetaDataService;
 import com.vv.personal.twm.portfolio.service.ReloadService;
+import com.vv.personal.twm.portfolio.service.ShutdownManager;
 import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -24,6 +25,7 @@ public class ReloadServiceImpl implements ReloadService {
   private final CompleteBankDataService completeBankDataService;
   private final InstrumentMetaDataService instrumentMetaDataService;
   private final InstrumentMaxWeight instrumentMaxWeight;
+  private final ShutdownManager shutdownManager;
 
   @Override
   public boolean initialFullLoad() {
@@ -58,6 +60,7 @@ public class ReloadServiceImpl implements ReloadService {
       return true;
     } catch (Exception e) {
       log.error("Reload failed", e);
+      shutdownManager.shutdown(-2);
     } finally {
       if (!loadTimer.isStopped()) loadTimer.stop();
       loadTimer = null;
