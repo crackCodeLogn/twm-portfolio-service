@@ -176,6 +176,7 @@ public class ExtractMarketPortfolioDataServiceImpl implements ExtractMarketPortf
               log.error(
                   "OrderId {} already present in transactions. This should not happen, check data source",
                   orderId);
+              shutdownManager.shutdown(-11);
             } else {
               transactions.put(orderId, instrument);
             }
