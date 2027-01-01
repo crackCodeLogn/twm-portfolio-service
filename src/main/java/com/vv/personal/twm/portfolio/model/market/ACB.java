@@ -8,7 +8,7 @@ import lombok.*;
  */
 @Data
 @Builder
-public class ACB {
+public final class ACB {
   private double totalAcb;
   private double acbPerUnit;
 }

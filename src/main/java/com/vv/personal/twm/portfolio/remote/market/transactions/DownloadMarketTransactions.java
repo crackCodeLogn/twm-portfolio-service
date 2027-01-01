@@ -1,16 +1,29 @@
 package com.vv.personal.twm.portfolio.remote.market.transactions;
 
+import static com.vv.personal.twm.portfolio.constants.GlobalConstants.DELIMITER_PIPE;
+import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_CHILD_ACB_PCT;
+import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_CHILD_RATIO_QTY;
+import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_CHILD_TICKER;
+import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_FMV_PER_CHILD;
+import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_PARENT_ACB_PCT;
+import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_REDUCES_PARENT_ACB;
+import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_ROC_PER_SHARE;
+import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_ROC_TOTAL_AMOUNT;
 import static com.vv.personal.twm.portfolio.util.SanitizerUtil.*;
 
 import com.google.common.collect.ImmutableMap;
+import com.google.common.collect.Sets;
 import com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDataProto;
 import com.vv.personal.twm.portfolio.util.CountryUtil;
 import com.vv.personal.twm.portfolio.util.CsvDownloaderUtil;
 import com.vv.personal.twm.portfolio.util.CurrencyUtil;
 import com.vv.personal.twm.portfolio.util.DateFormatUtil;
 import com.vv.personal.twm.portfolio.util.TextReaderUtil;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 
@@ -21,7 +34,14 @@ import org.apache.commons.lang3.StringUtils;
 @Slf4j
 public class DownloadMarketTransactions {
 
-  private static final Map<String, String> customTickerSymbolMap =
+  private static final Set<MarketDataProto.EventType>
+      EVENT_TYPES_TO_IGNORE_ACCOUNT_TYPE_IN_ORDER_ID =
+          Sets.newHashSet(
+              MarketDataProto.EventType.ET_BUY,
+              MarketDataProto.EventType.ET_SELL,
+              MarketDataProto.EventType.ET_DIV);
+
+  private static final Map<String, String> CUSTOM_TICKER_SYMBOL_MAP =
       ImmutableMap.<String, String>builder()
           .put("BEP.UN", "BEP-UN")
           .put("BIP.UN", "BIP-UN")
@@ -37,11 +57,11 @@ public class DownloadMarketTransactions {
           .put("TECK.B", "TECK-B")
           .build();
 
-  private static final Map<String, String> stkExchangeMap =
+  private static final Map<String, String> STK_EXCHANGE_MAP =
       ImmutableMap.<String, String>builder().put("ALV", "V").put("AFM", "V").build();
 
   public static MarketDataProto.Portfolio downloadMarketTransactions(
-      String fileLocation, MarketDataProto.Direction direction) {
+      String fileLocation, MarketDataProto.EventType eventType) {
     MarketDataProto.Portfolio.Builder portfolio = MarketDataProto.Portfolio.newBuilder();
 
     List<String> lines = TextReaderUtil.readTextLines(fileLocation);
@@ -52,7 +72,7 @@ public class DownloadMarketTransactions {
 
     String link = lines.get(0).strip();
     String downloadLocation =
-        CsvDownloaderUtil.downloadCsv(link, "transactions-" + direction.name());
+        CsvDownloaderUtil.downloadCsv(link, "transactions-" + eventType.name());
     if (StringUtils.isEmpty(downloadLocation)) {
       log.error("Empty / Missing download location {}", link);
       return portfolio.build();
@@ -64,7 +84,32 @@ public class DownloadMarketTransactions {
       return portfolio.build();
     }
 
-    return extractMarketTransactions(portfolio, transactionsLines, direction);
+    return extractMarketTransactions(portfolio, transactionsLines, eventType);
+  }
+
+  public static MarketDataProto.Portfolio downloadMarketCorporateActions(String fileLocation) {
+    MarketDataProto.Portfolio.Builder portfolio = MarketDataProto.Portfolio.newBuilder();
+
+    List<String> lines = TextReaderUtil.readTextLines(fileLocation);
+    if (lines.isEmpty()) {
+      log.error("Empty file {}", fileLocation);
+      return portfolio.build();
+    }
+
+    String link = lines.get(0).strip();
+    String downloadLocation = CsvDownloaderUtil.downloadCsv(link, "corp-actions");
+    if (StringUtils.isEmpty(downloadLocation)) {
+      log.error("Empty / Missing download location {}", link);
+      return portfolio.build();
+    }
+
+    List<List<String>> transactionsLines = TextReaderUtil.readCsvLines(downloadLocation);
+    if (transactionsLines.isEmpty()) {
+      log.error("Empty / Missing corp-actions file {}", downloadLocation);
+      return portfolio.build();
+    }
+
+    return extractMarketCorporateActions(portfolio, transactionsLines);
   }
 
   public static MarketDataProto.Portfolio downloadMarketDividendTransactions(
@@ -124,7 +169,7 @@ public class DownloadMarketTransactions {
   private static MarketDataProto.Portfolio extractMarketTransactions(
       MarketDataProto.Portfolio.Builder portfolio,
       List<List<String>> transactionsLines,
-      MarketDataProto.Direction direction) {
+      MarketDataProto.EventType eventType) {
 
     for (int i = 1; i < transactionsLines.size(); i++) { // skipping the first line as header
       List<String> parts = transactionsLines.get(i);
@@ -171,7 +216,7 @@ public class DownloadMarketTransactions {
               .setTicker(ticker)
               .setQty(qty)
               .setAccountType(accountType)
-              .setDirection(direction)
+              .setEventType(eventType)
               .setCcy(CurrencyUtil.getMktCcyForCountry(countryCode))
               .setIssueCountry(countryCode) // skipping origin country for now
               .putMetaData("pricePerShare", String.valueOf(pricerPerShare))
@@ -181,11 +226,107 @@ public class DownloadMarketTransactions {
               .putMetaData("accountNumber", accountNumber)
               .putMetaData("transactionType", transactionType)
               .putMetaData("countryCode", countryCode.name())
-              // .putMetaData("directionFromSheet", directionFromSheet) // not reqd
               .putMetaData("commissionOrFxFee", String.valueOf(commissionOrFxFee))
               .putMetaData("notes", notes)
               .build();
       portfolio.addInstruments(instrument);
+    }
+
+    return portfolio.build();
+  }
+
+  private static MarketDataProto.Portfolio extractMarketCorporateActions(
+      MarketDataProto.Portfolio.Builder portfolio, List<List<String>> transactionsLines) {
+
+    Map<String, Integer> columnIndexMap = new HashMap<>(transactionsLines.get(0).size());
+    for (int i = 0; i < transactionsLines.get(0).size(); i++)
+      columnIndexMap.put(transactionsLines.get(0).get(i), i);
+
+    for (int i = 1; i < transactionsLines.size(); i++) { // skipping the first line as header
+      List<String> parts = transactionsLines.get(i);
+      if (parts.size() < 16) {
+        log.warn("Failed to parse market corp-actions {}", parts);
+        continue;
+      }
+      String parentTicker = getNullableString(parts, "ParentTicker", columnIndexMap);
+      String orderId = getNullableString(parts, "OrderId", columnIndexMap);
+      String eventTypeStr = getNullableString(parts, "EventType", columnIndexMap);
+      Integer effectiveDate = getNullableInteger(parts, "EffectiveDate", columnIndexMap);
+
+      if (StringUtils.isEmpty(parentTicker)
+          || StringUtils.isEmpty(orderId)
+          || StringUtils.isEmpty(eventTypeStr)
+          || effectiveDate == null) {
+        throw new IllegalStateException(
+            "Either of the 4 essential fields are empty in corp action data record from upstream");
+      }
+
+      MarketDataProto.EventType eventType;
+      try {
+        eventType = MarketDataProto.EventType.valueOf(eventTypeStr);
+      } catch (Exception e) {
+        throw new IllegalArgumentException(
+            "Unsupported event type of corp action: " + eventTypeStr);
+      }
+
+      String countryCodeStr = parts.get(columnIndexMap.get("CountryCode"));
+      MarketDataProto.Country ccd = MarketDataProto.Country.valueOf(countryCodeStr);
+
+      parentTicker = getSymbol(parentTicker, ccd);
+
+      String accountType = getNullableString(parts, "AccountType", columnIndexMap);
+      String childTicker = getNullableString(parts, "ChildTicker", columnIndexMap);
+      if (!StringUtils.isEmpty(childTicker)) childTicker = getSymbol(childTicker, ccd);
+
+      String ratio = getNullableString(parts, "Ratio", columnIndexMap);
+      String rocPerShare = getNullableString(parts, "RocPerShare", columnIndexMap);
+      String rocTotalAmount = getNullableString(parts, "RocTotalAmount", columnIndexMap);
+      String parentAcbPct = getNullableString(parts, "ParentAcbPct", columnIndexMap);
+      String childAcbPct = getNullableString(parts, "ChildAcbPct", columnIndexMap);
+      String fmvPerChild = getNullableString(parts, "FmvPerChild", columnIndexMap);
+      String reducesParentAcb = getNullableString(parts, "ReducesParentAcb", columnIndexMap);
+      String priorityOverride = getNullableString(parts, "PriorityOverride", columnIndexMap);
+      String notes = parts.get(columnIndexMap.get("Notes"));
+
+      if (StringUtils.isEmpty(accountType)) {
+        throw new IllegalArgumentException("AccountType cannot be empty, violating: " + orderId);
+      }
+      List<MarketDataProto.AccountType> accountTypes =
+          Arrays.stream(StringUtils.split(accountType, DELIMITER_PIPE))
+              .map(MarketDataProto.AccountType::valueOf)
+              .toList();
+
+      for (MarketDataProto.AccountType type : accountTypes) {
+        if (!EVENT_TYPES_TO_IGNORE_ACCOUNT_TYPE_IN_ORDER_ID.contains(eventType)) {
+          orderId = String.format("%s-%s", orderId, type);
+        }
+
+        MarketDataProto.Instrument.Builder builder =
+            MarketDataProto.Instrument.newBuilder()
+                .setEventType(eventType)
+                .setNotes(notes)
+                .putMetaData("orderId", orderId)
+                .setCcy(CurrencyUtil.getMktCcyForCountry(ccd))
+                .setOriginCountry(ccd)
+                .setAccountType(type)
+                .setTicker(
+                    MarketDataProto.Ticker.newBuilder()
+                        .setSymbol(parentTicker)
+                        .addData(MarketDataProto.Value.newBuilder().setDate(effectiveDate).build())
+                        .build());
+
+        putIfNotNull(builder, KEY_CHILD_TICKER, childTicker);
+        putIfNotNull(builder, KEY_CHILD_RATIO_QTY, ratio); // parsed to double on compute
+        putIfNotNull(builder, KEY_ROC_PER_SHARE, rocPerShare);
+        putIfNotNull(builder, KEY_ROC_TOTAL_AMOUNT, rocTotalAmount);
+        putIfNotNull(builder, KEY_PARENT_ACB_PCT, parentAcbPct);
+        putIfNotNull(builder, KEY_CHILD_ACB_PCT, childAcbPct);
+        putIfNotNull(builder, KEY_FMV_PER_CHILD, fmvPerChild);
+        putIfNotNull(builder, KEY_REDUCES_PARENT_ACB, reducesParentAcb);
+        putIfNotNull(builder, "priorityOverride", priorityOverride);
+
+        portfolio.addInstruments(builder.build());
+      }
     }
 
     return portfolio.build();
@@ -349,6 +490,7 @@ public class DownloadMarketTransactions {
       boolean isManufactured) {
     return MarketDataProto.Instrument.newBuilder()
         .setAccountType(accountType)
+        .setEventType(MarketDataProto.EventType.ET_DIV)
         .setTicker(
             MarketDataProto.Ticker.newBuilder()
                 .setSymbol(symbol)
@@ -380,13 +522,13 @@ public class DownloadMarketTransactions {
   private static String getSymbol(String imntCode, MarketDataProto.Country country) {
     imntCode = imntCode.strip();
     // custom ticker symbol mapping
-    if (customTickerSymbolMap.containsKey(imntCode)) {
-      imntCode = customTickerSymbolMap.get(imntCode);
+    if (CUSTOM_TICKER_SYMBOL_MAP.containsKey(imntCode)) {
+      imntCode = CUSTOM_TICKER_SYMBOL_MAP.get(imntCode);
     }
 
     String tickerExtension =
-        stkExchangeMap.containsKey(imntCode)
-            ? stkExchangeMap.get(imntCode)
+        STK_EXCHANGE_MAP.containsKey(imntCode)
+            ? STK_EXCHANGE_MAP.get(imntCode)
             : CountryUtil.getExtension(country);
     return tickerExtension.isEmpty() ? imntCode : String.format("%s.%s", imntCode, tickerExtension);
   }
@@ -397,9 +539,9 @@ public class DownloadMarketTransactions {
     return MarketDataProto.InstrumentType.EQUITY; // improve later if more types come in
   }
 
-  static void main(String[] args) {
+  static void main() {
     MarketDataProto.Portfolio portfolio;
-    portfolio = downloadMarketTransactions("/var/mkt-data-b.txt", MarketDataProto.Direction.BUY);
+    /*portfolio = downloadMarketTransactions("/var/mkt-data-b.txt", MarketDataProto.EventType.ET_BUY);
     System.out.println(portfolio);
 
     portfolio =
@@ -420,6 +562,26 @@ public class DownloadMarketTransactions {
     for (MarketDataProto.Instrument instrument : portfolio.getInstrumentsList()) {
       totalDividend += instrument.getTicker().getData(0).getPrice();
     }
-    System.out.println("totalDividend for n => $" + totalDividend);
+    System.out.println("totalDividend for n => $" + totalDividend);*/
+
+    portfolio = downloadMarketCorporateActions("/var/mkt-data-corp-actions-acb.txt");
+    System.out.println(portfolio);
+  }
+
+  private static void putIfNotNull(
+      MarketDataProto.Instrument.Builder builder, String key, String val) {
+    if (val != null) builder.putMetaData(key, val);
+  }
+
+  private static String getNullableString(
+      List<String> parts, String key, Map<String, Integer> colIdxMap) {
+    String val = parts.get(colIdxMap.get(key));
+    return StringUtils.isEmpty(val) ? null : val;
+  }
+
+  private static Integer getNullableInteger(
+      List<String> parts, String key, Map<String, Integer> colIdxMap) {
+    String val = getNullableString(parts, key, colIdxMap);
+    return val == null ? null : Integer.parseInt(val);
   }
 }

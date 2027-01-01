@@ -24,7 +24,11 @@ public class TestInstrument {
 
   @Builder.Default private double qty = 0.0;
   @Builder.Default private double price = 0.0;
-  @Builder.Default private MarketDataProto.Direction direction = MarketDataProto.Direction.BUY;
+
+  @Deprecated @Builder.Default
+  private MarketDataProto.Direction direction = MarketDataProto.Direction.BUY;
+
+  @Builder.Default private MarketDataProto.EventType eventType = MarketDataProto.EventType.ET_BUY;
   @Builder.Default private int date = 0;
   @Builder.Default private Map<String, String> metadata = new HashMap<>();
 
@@ -32,7 +36,7 @@ public class TestInstrument {
     return MarketDataProto.Instrument.newBuilder()
         .setQty(qty)
         .putAllMetaData(metadata)
-        .setDirection(direction)
+        .setEventType(eventType)
         .setAccountType(accountType)
         .setTicker(
             MarketDataProto.Ticker.newBuilder()

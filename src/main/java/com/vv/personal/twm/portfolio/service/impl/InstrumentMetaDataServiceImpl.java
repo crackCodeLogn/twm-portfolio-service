@@ -1,5 +1,6 @@
 package com.vv.personal.twm.portfolio.service.impl;
 
+import static com.vv.personal.twm.portfolio.constants.GlobalConstants.DELIMITER_PIPE;
 import static com.vv.personal.twm.portfolio.constants.GlobalConstants.MARKET_DATA_PYTHON_ENGINE_FEIGN_NAME;
 
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -453,7 +454,7 @@ public class InstrumentMetaDataServiceImpl implements InstrumentMetaDataService 
         values.add(String.format("signal=%s", imntMetaData.getSignal()));
       if (imntMetaData.getTicker().getName().startsWith("[D]"))
         values.add(String.format("name=%s", imntMetaData.getTicker().getName()));
-      builder.append(String.join("|", values)).append(";\n");
+      builder.append(String.join(DELIMITER_PIPE, values)).append(";\n");
     });
     return builder.toString();
   }

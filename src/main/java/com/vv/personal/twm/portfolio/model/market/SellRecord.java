@@ -10,6 +10,7 @@ public record SellRecord(
     String symbol,
     int date,
     MarketDataProto.AccountType accountType,
+    MarketDataProto.EventType eventType,
     double quantity,
     double pnL,
     double pricePerShare,

@@ -208,7 +208,8 @@ public class DataConfig {
         completeMarketDataService(),
         completeBankDataService(),
         instrumentMetaDataService(),
-        instrumentMaxWeight());
+        instrumentMaxWeight(),
+        shutdownManager);
   }
 
   @Bean(destroyMethod = "shutdownAllExecutors")
