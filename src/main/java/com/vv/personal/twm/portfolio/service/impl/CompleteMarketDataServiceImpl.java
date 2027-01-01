@@ -16,7 +16,6 @@ import com.vv.personal.twm.artifactory.generated.data.DataPacketProto;
 import com.vv.personal.twm.artifactory.generated.equitiesMarket.MarketDataProto;
 import com.vv.personal.twm.portfolio.cache.DateLocalDateCache;
 import com.vv.personal.twm.portfolio.cache.KeyInstrumentValueCache;
-import com.vv.personal.twm.portfolio.model.market.ACB;
 import com.vv.personal.twm.portfolio.model.market.DataList;
 import com.vv.personal.twm.portfolio.model.market.DataNode;
 import com.vv.personal.twm.portfolio.model.market.DividendRecord;
@@ -118,7 +117,7 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
   private final Map<Integer, Map<MarketDataProto.AccountType, Double>>
       dateDividendsMap; // date x account type x divs for that date
   private final Map<String, Map<MarketDataProto.AccountType, TreeMap<Integer, List<SellRecord>>>>
-      imntSellRecordMap;
+      imntSellRecordMap; // imnt x account type x date x sell records
   private final Map<MarketDataProto.AccountType, MarketDataProto.Portfolio>
       registeredAccountContributions;
   // post processes, i.e. not filled during startup
@@ -288,9 +287,9 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
     tickerDataWarehouseService.loadAnalysisDataForInstruments(instruments, isReloadInProgress);
 
     // load sell pnl data
-    progressTrackerService.publishProgressTracker(
-        CLIENT_VIVEK, ProgressTracker.LOADING_MARKET_SELL_PNL_DATA);
-    populateSellPnlData();
+    //    progressTrackerService.publishProgressTracker(
+    //        CLIENT_VIVEK, ProgressTracker.LOADING_MARKET_SELL_PNL_DATA);
+    //    populateSellPnlData();
 
     // load risk-free return
     tickerDataWarehouseService.loadAnalysisDataForInstrumentsViaDbOnly(
@@ -1718,6 +1717,8 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
     }
     if (toSort) Collections.sort(dates);
 
+    AtomicInteger sellRecs = new AtomicInteger(0);
+    AtomicDouble totalSellPnL = new AtomicDouble(0.0);
     boolean failed = false;
     outer:
     for (Map.Entry<String, Map<MarketDataProto.AccountType, DataList>> marketDataEntry :
@@ -1779,33 +1780,34 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
             }
           }
           computeUnrealizedPnL(imnt, type, node, date, marketPrice);
-          if (node.getInstrument().getEventType() == MarketDataProto.EventType.ET_BUY) {
+          MarketDataProto.EventType eventType = node.getInstrument().getEventType();
+          if (eventType == MarketDataProto.EventType.ET_BUY
+              || eventType == MarketDataProto.EventType.ET_DERIVED_BUY
+              || eventType
+                  == MarketDataProto.EventType.ET_DIV // div because they are handled differently
+              || eventType == MarketDataProto.EventType.ET_SPLIT
+              || eventType == MarketDataProto.EventType.ET_SPINOFF_PCT) {
             dateIndex++;
             continue;
           }
-          Double soldPps =
-              Double.valueOf(node.getInstrument().getMetaDataMap().get("pricePerShare"));
-          /*double v =
-              node.getInstrument().getTicker().getData(0).getPrice()
-                  / node.getInstrument().getQty();
-          double delta =
-              soldPps
-                  - node.getInstrument().getTicker().getData(0).getPrice()
-                      / node.getInstrument().getQty();
-          delta = Math.abs(DoubleMathUtil.round2(delta));
-          log.info("\t\timnt > {}, pps: {}, v: {}, delta: {}", imnt, soldPps, v, delta);
-          if (delta > 0) {
-            log.info("******************* delta > 0");
-          }*/
+          // SPINOFF_FMV, SELL, ROC
+
+          log.debug(
+              ">>>>>> {}x{}x{} => {} -> {}",
+              node.getInstrument().getTicker().getSymbol(),
+              node.getInstrument().getAccountType(),
+              eventType,
+              node,
+              node.getInstrument());
 
           // realized pnl (w/o div) changes only on SELL fixed realized pnl mis-calc. rn, because of
           // the last STLC sell node, the dates beyond
           // keep on using the same node and keep showing unnecessary gains whereas the gain was
           // only for 1 day
           // realizedImntPnLMap.get("STLC.TO").get(MarketDataProto.AccountType.TFSA).values().stream().mapToDouble(Double::doubleValue).sum()
-          if (getDate(node) == date) {
+          if (getDate(node) == date && node.getRealizedPnl().isPresent()) {
             // shifted to actual pps instead of end of day marketPrice
-            computeRealizedPnL(imnt, type, node, date, soldPps);
+            computeRealizedPnL(imnt, type, eventType, node, date, sellRecs, totalSellPnL);
           }
 
           // no more position exists, thereby no more unrealized / realized
@@ -1824,6 +1826,10 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
         }
       }
     }
+    log.info(
+        "Populated {} sell records, with a total sell pnL of ${}",
+        sellRecs.get(),
+        totalSellPnL.get());
     /*System.out.println("Spewing out acb data list of vfv.to nr to analyze: "); // todo - remove
     DataNode vfvNrNode = marketData.get("VFV.TO").get(MarketDataProto.AccountType.NR).getHead();
     while (vfvNrNode != null) {
@@ -1873,65 +1879,6 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
     }
   }
 
-  void populateSellPnlData() {
-    AtomicInteger sellRecs = new AtomicInteger(0);
-    AtomicDouble totalSellPnL = new AtomicDouble(0.0);
-    marketData.forEach((imnt, accountTypeDataListMap) ->
-        accountTypeDataListMap.forEach((acctType, dataList) -> {
-          DataNode node = dataList.getHead();
-          boolean failed = false;
-          while (node != null) {
-            if (node.getInstrument().getEventType() == MarketDataProto.EventType.ET_SELL) {
-              if (node.getPrev() == null) {
-                log.error("Cannot handle short sell yet. Violating imnt: {}", imnt);
-                failed = true;
-                shutdownManager.shutdown(199);
-                break;
-              }
-              DataNode prev = node.getPrev();
-              double soldQty = node.getInstrument().getQty();
-              double soldPps =
-                  Double.parseDouble(node.getInstrument().getMetaDataMap().get("pricePerShare"));
-              ACB preAcb = prev.getAcb();
-              ACB currentAcb = node.getAcb();
-              double pnl = (soldPps - preAcb.getAcbPerUnit()) * soldQty;
-              double soldPrice = node.getInstrument().getTicker().getData(0).getPrice();
-              int date = node.getInstrument().getTicker().getData(0).getDate();
-              boolean closingPosition = node.getRunningQuantity() <= 0.0;
-              SellRecord sellRecord =
-                  new SellRecord(
-                      imnt,
-                      date,
-                      acctType,
-                      soldQty,
-                      pnl,
-                      soldPps,
-                      preAcb,
-                      soldPrice,
-                      currentAcb,
-                      closingPosition);
-
-              // init part
-              Map<MarketDataProto.AccountType, TreeMap<Integer, List<SellRecord>>> acctDateSellMap =
-                  imntSellRecordMap.computeIfAbsent(imnt, k -> new HashMap<>());
-              acctDateSellMap.computeIfAbsent(acctType, k -> new TreeMap<>());
-              acctDateSellMap.get(acctType).computeIfAbsent(date, k -> new ArrayList<>());
-
-              // actual insertion
-              acctDateSellMap.get(acctType).get(date).add(sellRecord);
-              sellRecs.incrementAndGet();
-              totalSellPnL.addAndGet(pnl);
-              log.info("{} -> {}", imnt, sellRecord);
-            }
-            node = node.getNext();
-          }
-        }));
-    log.info(
-        "Populated {} sell records, with a total sell pnL of ${}",
-        sellRecs.get(),
-        totalSellPnL.get());
-  }
-
   private List<SellRecord> getSellRecords(
       Optional<MarketDataProto.AccountType> optionalAccountType) {
     Set<MarketDataProto.AccountType> filterAccountTypes =
@@ -1974,6 +1921,7 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
                     MarketDataProto.Value.newBuilder().setPrice(sellRecord.pricePerShare()).build())
                 .build())
         .setAccountType(sellRecord.accountType())
+        .setEventType(sellRecord.eventType())
         .setQty(sellRecord.quantity())
         .putMetaData("closing", String.valueOf(sellRecord.closingPosition()))
         .putMetaData("pre-acb-total", String.valueOf(sellRecord.preAcb().getTotalAcb()))
@@ -2090,11 +2038,18 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
   }
 
   private void computeRealizedPnL(
-      String imnt, MarketDataProto.AccountType type, DataNode node, int date, Double soldPps) {
-    double sellQty = node.getInstrument().getQty();
+      String imnt,
+      MarketDataProto.AccountType type,
+      MarketDataProto.EventType eventType,
+      DataNode node,
+      int date,
+      AtomicInteger sellRecs,
+      AtomicDouble totalSellPnL) {
 
+    double pnl = node.getRealizedPnl().get(); // invoked only when realized pnl is present
     double tickerPrice = node.getPrev().getAcb().getAcbPerUnit();
-    double pnL = (soldPps - tickerPrice) * sellQty;
+    double sellQty = node.getRealizedPnlSoldQty().orElse(0.0);
+    double soldPps = Double.parseDouble(node.getPricePerShare().orElse("0.0"));
 
     // if (date == TODAY_DATE)
     log.info(
@@ -2106,35 +2061,56 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
         soldPps,
         sellQty,
         tickerPrice,
-        pnL);
+        pnl);
     realizedDatePnLMap.computeIfAbsent(
         date,
-        k -> {
+        _ -> {
           Map<MarketDataProto.AccountType, Double> typePriceMap = new HashMap<>();
           getAccountTypes().forEach(accountType -> typePriceMap.put(accountType, 0.0));
           return typePriceMap;
         });
     realizedImntPnLMap.computeIfAbsent(
         imnt,
-        k -> {
+        _ -> {
           Map<MarketDataProto.AccountType, Map<Integer, Double>> typeDatePriceMap = new HashMap<>();
           getAccountTypes()
               .forEach(accountType -> typeDatePriceMap.put(accountType, new HashMap<>()));
           return typeDatePriceMap;
         });
 
-    realizedDatePnLMap.get(date).compute(type, (k, v) -> sanitizeDouble(v) + pnL);
-    realizedImntPnLMap.get(imnt).get(type).compute(date, (k, v) -> sanitizeDouble(v) + pnL);
+    realizedDatePnLMap.get(date).compute(type, (_, v) -> sanitizeDouble(v) + pnl);
+    realizedImntPnLMap.get(imnt).get(type).compute(date, (_, v) -> sanitizeDouble(v) + pnl);
+
+    SellRecord sellRecord =
+        new SellRecord(
+            imnt,
+            date,
+            type,
+            eventType,
+            sellQty,
+            pnl,
+            soldPps,
+            node.getPrev().getAcb(),
+            node.getImntPrice(),
+            node.getAcb(),
+            node.isClosingPositionNode());
+    imntSellRecordMap
+        .compute(imnt, (_, v) -> v == null ? new HashMap<>() : v)
+        .compute(type, (_, v) -> v == null ? new TreeMap<>() : v)
+        .compute(date, (_, v) -> v == null ? new ArrayList<>() : v)
+        .add(sellRecord);
+    sellRecs.incrementAndGet();
+    totalSellPnL.addAndGet(pnl);
   }
 
+  /** unrealized pnl works as a post compute */
   private void computeUnrealizedPnL(
       String imnt, MarketDataProto.AccountType type, DataNode node, int date, Double marketPrice) {
-    double sellQty = node.getRunningQuantity();
-
+    double qty = node.getRunningQuantity();
     double tickerPrice = node.getAcb().getAcbPerUnit();
-    double pnL = (marketPrice - tickerPrice) * sellQty;
+    double pnl = (marketPrice - tickerPrice) * qty;
 
-    if (date == TODAY_DATE)
+    if (date == TODAY_DATE) {
       log.info(
           "unrealized pnL {} x {} x {} x {} => mkt price '{}', qty '{}', ticker price '{}' => pnl= {}",
           imnt,
@@ -2142,9 +2118,10 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
           date,
           node.getInstrument().getEventType().name(),
           marketPrice,
-          sellQty,
+          qty,
           tickerPrice,
-          pnL);
+          pnl);
+    }
     unrealizedDatePnLMap.computeIfAbsent(
         date,
         k -> {
@@ -2162,8 +2139,8 @@ public class CompleteMarketDataServiceImpl implements CompleteMarketDataService 
           return typeDatePriceMap;
         });
 
-    unrealizedDatePnLMap.get(date).compute(type, (k, v) -> sanitizeDouble(v) + pnL);
-    unrealizedImntPnLMap.get(imnt).get(type).compute(date, (k, v) -> sanitizeDouble(v) + pnL);
+    unrealizedDatePnLMap.get(date).compute(type, (k, v) -> sanitizeDouble(v) + pnl);
+    unrealizedImntPnLMap.get(imnt).get(type).compute(date, (k, v) -> sanitizeDouble(v) + pnl);
   }
 
   private void computeCombinedPnL(List<LocalDate> dates) {

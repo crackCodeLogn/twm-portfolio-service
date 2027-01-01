@@ -103,12 +103,12 @@ class DataNodeTest {
     firstNode.computeAcb(marketData);
     assertEquals(10, firstNode.getRunningQuantity(), DELTA_PRECISION);
     assertEquals(50.1, firstNode.getAcb().getTotalAcb(), DELTA_PRECISION);
-    assertTrue(firstNode.getPnl().isEmpty());
+    assertTrue(firstNode.getRealizedPnl().isEmpty());
 
     secondNode.computeAcb(marketData);
     assertEquals(30, secondNode.getRunningQuantity(), DELTA_PRECISION);
     assertEquals(150.1, secondNode.getAcb().getTotalAcb(), DELTA_PRECISION);
-    assertTrue(secondNode.getPnl().isEmpty());
+    assertTrue(secondNode.getRealizedPnl().isEmpty());
 
     assertThatThrownBy(() -> firstNode.computeAcb(marketData))
         .isInstanceOf(IllegalStateException.class)
@@ -136,7 +136,7 @@ class DataNodeTest {
     firstNode.computeAcb(marketData);
     assertEquals(10, firstNode.getRunningQuantity(), DELTA_PRECISION);
     assertEquals(50.1, firstNode.getAcb().getTotalAcb(), DELTA_PRECISION);
-    assertTrue(firstNode.getPnl().isEmpty());
+    assertTrue(firstNode.getRealizedPnl().isEmpty());
 
     assertThatThrownBy(() -> secondNode.computeAcb(marketData))
         .isInstanceOf(IllegalStateException.class)
@@ -160,7 +160,7 @@ class DataNodeTest {
     firstNode.computeAcb(marketData);
     assertEquals(10, firstNode.getRunningQuantity(), DELTA_PRECISION);
     assertEquals(50.1, firstNode.getAcb().getTotalAcb(), DELTA_PRECISION);
-    assertTrue(firstNode.getPnl().isEmpty());
+    assertTrue(firstNode.getRealizedPnl().isEmpty());
 
     assertThatThrownBy(() -> secondNode.computeAcb(marketData))
         .isInstanceOf(IllegalStateException.class)
@@ -184,7 +184,7 @@ class DataNodeTest {
     firstNode.computeAcb(marketData);
     assertEquals(10, firstNode.getRunningQuantity(), DELTA_PRECISION);
     assertEquals(50.1, firstNode.getAcb().getTotalAcb(), DELTA_PRECISION);
-    assertTrue(firstNode.getPnl().isEmpty());
+    assertTrue(firstNode.getRealizedPnl().isEmpty());
 
     assertThatThrownBy(() -> secondNode.computeAcb(marketData))
         .isInstanceOf(IllegalStateException.class)
@@ -214,23 +214,23 @@ class DataNodeTest {
     firstNode.computeAcb(marketData);
     assertEquals(10.2, firstNode.getRunningQuantity(), DELTA_PRECISION);
     assertEquals(50.1, firstNode.getAcb().getTotalAcb(), DELTA_PRECISION);
-    assertTrue(firstNode.getPnl().isEmpty());
-    assertTrue(firstNode.getPnlSoldQty().isEmpty());
+    assertTrue(firstNode.getRealizedPnl().isEmpty());
+    assertTrue(firstNode.getRealizedPnlSoldQty().isEmpty());
 
     secondNode.computeAcb(marketData);
     assertEquals(12.4, secondNode.getRunningQuantity(), DELTA_PRECISION);
     assertEquals(105.6, secondNode.getAcb().getTotalAcb(), DELTA_PRECISION);
     assertEquals(8.516129, secondNode.getAcb().getAcbPerUnit(), DELTA_PRECISION);
-    assertTrue(secondNode.getPnl().isEmpty());
-    assertTrue(secondNode.getPnlSoldQty().isEmpty());
+    assertTrue(secondNode.getRealizedPnl().isEmpty());
+    assertTrue(secondNode.getRealizedPnlSoldQty().isEmpty());
 
     thirdNode.computeAcb(marketData);
     assertEquals(0.0, thirdNode.getRunningQuantity(), DELTA_PRECISION);
     assertEquals(0.0, thirdNode.getAcb().getTotalAcb(), DELTA_PRECISION);
-    assertThat(thirdNode.getPnl()).isPresent();
-    assertEquals(94.4, thirdNode.getPnl().get(), DELTA_PRECISION);
-    assertThat(thirdNode.getPnlSoldQty()).isPresent();
-    assertEquals(12.4, thirdNode.getPnlSoldQty().get(), DELTA_PRECISION);
+    assertThat(thirdNode.getRealizedPnl()).isPresent();
+    assertEquals(94.4, thirdNode.getRealizedPnl().get(), DELTA_PRECISION);
+    assertThat(thirdNode.getRealizedPnlSoldQty()).isPresent();
+    assertEquals(12.4, thirdNode.getRealizedPnlSoldQty().get(), DELTA_PRECISION);
   }
 
   @Test
@@ -252,14 +252,14 @@ class DataNodeTest {
     assertEquals(50.1, firstNode.getAcb().getTotalAcb(), DELTA_PRECISION);
     assertEquals(10, firstNode.getRunningQuantity(), DELTA_PRECISION);
     assertEquals(5.01, firstNode.getAcb().getAcbPerUnit(), DELTA_PRECISION);
-    assertTrue(firstNode.getPnl().isEmpty());
+    assertTrue(firstNode.getRealizedPnl().isEmpty());
 
     secondNode.computeAcb(marketData);
     assertEquals(9, secondNode.getRunningQuantity(), DELTA_PRECISION);
     assertEquals(45.09, secondNode.getAcb().getTotalAcb(), DELTA_PRECISION);
     assertEquals(5.01, secondNode.getAcb().getAcbPerUnit(), DELTA_PRECISION);
-    assertFalse(secondNode.getPnl().isEmpty());
-    assertEquals(.99, secondNode.getPnl().get(), DELTA_PRECISION);
+    assertFalse(secondNode.getRealizedPnl().isEmpty());
+    assertEquals(.99, secondNode.getRealizedPnl().get(), DELTA_PRECISION);
 
     assertThatThrownBy(() -> secondNode.computeAcb(marketData))
         .isInstanceOf(IllegalStateException.class)
@@ -302,8 +302,8 @@ class DataNodeTest {
     assertEquals(10, firstNode.getRunningQuantity(), DELTA_PRECISION); // qty doesn't change
     assertEquals(50.1, firstNode.getAcb().getTotalAcb(), DELTA_PRECISION);
     assertEquals(5.01, firstNode.getAcb().getAcbPerUnit(), DELTA_PRECISION);
-    assertThat(firstNode.getPnl()).isEmpty();
-    assertTrue(firstNode.getPnlSoldQty().isEmpty());
+    assertThat(firstNode.getRealizedPnl()).isEmpty();
+    assertTrue(firstNode.getRealizedPnlSoldQty().isEmpty());
   }
 
   @Test
@@ -325,8 +325,8 @@ class DataNodeTest {
     assertEquals(12, secondNode.getRunningQuantity(), DELTA_PRECISION);
     assertEquals(60.1, secondNode.getAcb().getTotalAcb(), DELTA_PRECISION);
     assertEquals(5.008333, secondNode.getAcb().getAcbPerUnit(), DELTA_PRECISION);
-    assertThat(secondNode.getPnl()).isEmpty();
-    assertTrue(secondNode.getPnlSoldQty().isEmpty());
+    assertThat(secondNode.getRealizedPnl()).isEmpty();
+    assertTrue(secondNode.getRealizedPnlSoldQty().isEmpty());
   }
 
   @Test
@@ -731,8 +731,8 @@ class DataNodeTest {
     assertEquals(10, secondNode.getRunningQuantity(), DELTA_PRECISION); // qty doesn't change
     assertEquals(45.09, secondNode.getAcb().getTotalAcb(), DELTA_PRECISION);
     assertEquals(4.509, secondNode.getAcb().getAcbPerUnit(), DELTA_PRECISION);
-    assertThat(secondNode.getPnl()).isEmpty();
-    assertTrue(secondNode.getPnlSoldQty().isEmpty());
+    assertThat(secondNode.getRealizedPnl()).isEmpty();
+    assertTrue(secondNode.getRealizedPnlSoldQty().isEmpty());
 
     MarketDataProto.Instrument expectedChildImnt =
         MarketDataProto.Instrument.newBuilder()
@@ -814,8 +814,8 @@ class DataNodeTest {
     assertEquals(10, secondNode.getRunningQuantity(), DELTA_PRECISION); // qty doesn't change
     assertEquals(45.09, secondNode.getAcb().getTotalAcb(), DELTA_PRECISION);
     assertEquals(4.509, secondNode.getAcb().getAcbPerUnit(), DELTA_PRECISION);
-    assertThat(secondNode.getPnl()).isEmpty();
-    assertTrue(secondNode.getPnlSoldQty().isEmpty());
+    assertThat(secondNode.getRealizedPnl()).isEmpty();
+    assertTrue(secondNode.getRealizedPnlSoldQty().isEmpty());
 
     assertThat(marketData.containsKey("B.TO")).isTrue();
     assertThat(marketData.get("B.TO").containsKey(MarketDataProto.AccountType.TFSA)).isTrue();
@@ -909,8 +909,8 @@ class DataNodeTest {
     assertEquals(10, secondNode.getRunningQuantity(), DELTA_PRECISION); // qty doesn't change
     assertEquals(45.09, secondNode.getAcb().getTotalAcb(), DELTA_PRECISION);
     assertEquals(4.509, secondNode.getAcb().getAcbPerUnit(), DELTA_PRECISION);
-    assertThat(secondNode.getPnl()).isEmpty();
-    assertTrue(secondNode.getPnlSoldQty().isEmpty());
+    assertThat(secondNode.getRealizedPnl()).isEmpty();
+    assertTrue(secondNode.getRealizedPnlSoldQty().isEmpty());
 
     MarketDataProto.Instrument expectedChildImnt =
         MarketDataProto.Instrument.newBuilder()
@@ -1211,8 +1211,8 @@ class DataNodeTest {
     assertEquals(100, secondNode.getRunningQuantity(), DELTA_PRECISION); // qty doesn't change
     assertEquals(1700, secondNode.getAcb().getTotalAcb(), DELTA_PRECISION);
     assertEquals(17, secondNode.getAcb().getAcbPerUnit(), DELTA_PRECISION);
-    assertThat(secondNode.getPnl()).isEmpty();
-    assertTrue(secondNode.getPnlSoldQty().isEmpty());
+    assertThat(secondNode.getRealizedPnl()).isEmpty();
+    assertTrue(secondNode.getRealizedPnlSoldQty().isEmpty());
 
     MarketDataProto.Instrument expectedChildImnt =
         MarketDataProto.Instrument.newBuilder()
@@ -1281,9 +1281,9 @@ class DataNodeTest {
     assertEquals(100, secondNode.getRunningQuantity(), DELTA_PRECISION); // qty doesn't change
     assertEquals(0.0, secondNode.getAcb().getTotalAcb(), DELTA_PRECISION);
     assertEquals(0.0, secondNode.getAcb().getAcbPerUnit(), DELTA_PRECISION);
-    assertThat(secondNode.getPnl()).isPresent();
-    assertEquals(100.0, secondNode.getPnl().get(), DELTA_PRECISION);
-    assertTrue(secondNode.getPnlSoldQty().isEmpty());
+    assertThat(secondNode.getRealizedPnl()).isPresent();
+    assertEquals(100.0, secondNode.getRealizedPnl().get(), DELTA_PRECISION);
+    assertTrue(secondNode.getRealizedPnlSoldQty().isEmpty());
 
     MarketDataProto.Instrument expectedChildImnt =
         MarketDataProto.Instrument.newBuilder()
@@ -1352,8 +1352,8 @@ class DataNodeTest {
     assertEquals(100, secondNode.getRunningQuantity(), DELTA_PRECISION); // qty doesn't change
     assertEquals(200.0, secondNode.getAcb().getTotalAcb(), DELTA_PRECISION);
     assertEquals(2, secondNode.getAcb().getAcbPerUnit(), DELTA_PRECISION);
-    assertThat(secondNode.getPnl()).isEmpty();
-    assertTrue(secondNode.getPnlSoldQty().isEmpty());
+    assertThat(secondNode.getRealizedPnl()).isEmpty();
+    assertTrue(secondNode.getRealizedPnlSoldQty().isEmpty());
 
     MarketDataProto.Instrument expectedChildImnt =
         MarketDataProto.Instrument.newBuilder()
@@ -1435,8 +1435,8 @@ class DataNodeTest {
     assertEquals(100, secondNode.getRunningQuantity(), DELTA_PRECISION); // qty doesn't change
     assertEquals(1700, secondNode.getAcb().getTotalAcb(), DELTA_PRECISION);
     assertEquals(17, secondNode.getAcb().getAcbPerUnit(), DELTA_PRECISION);
-    assertThat(secondNode.getPnl()).isEmpty();
-    assertTrue(secondNode.getPnlSoldQty().isEmpty());
+    assertThat(secondNode.getRealizedPnl()).isEmpty();
+    assertTrue(secondNode.getRealizedPnlSoldQty().isEmpty());
 
     assertThat(marketData.containsKey("B.TO")).isTrue();
     assertThat(marketData.get("B.TO").containsKey(MarketDataProto.AccountType.TFSA)).isTrue();
@@ -1530,8 +1530,8 @@ class DataNodeTest {
     assertEquals(100, secondNode.getRunningQuantity(), DELTA_PRECISION); // qty doesn't change
     assertEquals(1700, secondNode.getAcb().getTotalAcb(), DELTA_PRECISION);
     assertEquals(17, secondNode.getAcb().getAcbPerUnit(), DELTA_PRECISION);
-    assertThat(secondNode.getPnl()).isEmpty();
-    assertTrue(secondNode.getPnlSoldQty().isEmpty());
+    assertThat(secondNode.getRealizedPnl()).isEmpty();
+    assertTrue(secondNode.getRealizedPnlSoldQty().isEmpty());
 
     MarketDataProto.Instrument expectedChildImnt =
         MarketDataProto.Instrument.newBuilder()
@@ -1674,8 +1674,8 @@ class DataNodeTest {
     assertEquals(10, secondNode.getRunningQuantity(), DELTA_PRECISION);
     assertEquals(38.1, secondNode.getAcb().getTotalAcb(), DELTA_PRECISION);
     assertEquals(3.81, secondNode.getAcb().getAcbPerUnit(), DELTA_PRECISION);
-    assertThat(secondNode.getPnl()).isEmpty();
-    assertTrue(secondNode.getPnlSoldQty().isEmpty());
+    assertThat(secondNode.getRealizedPnl()).isEmpty();
+    assertTrue(secondNode.getRealizedPnlSoldQty().isEmpty());
   }
 
   @Test
@@ -1698,8 +1698,8 @@ class DataNodeTest {
     assertEquals(10, secondNode.getRunningQuantity(), DELTA_PRECISION);
     assertEquals(38.1, secondNode.getAcb().getTotalAcb(), DELTA_PRECISION);
     assertEquals(3.81, secondNode.getAcb().getAcbPerUnit(), DELTA_PRECISION);
-    assertThat(secondNode.getPnl()).isEmpty();
-    assertTrue(secondNode.getPnlSoldQty().isEmpty());
+    assertThat(secondNode.getRealizedPnl()).isEmpty();
+    assertTrue(secondNode.getRealizedPnlSoldQty().isEmpty());
   }
 
   @Test
@@ -1722,9 +1722,9 @@ class DataNodeTest {
     assertEquals(10, secondNode.getRunningQuantity(), DELTA_PRECISION);
     assertEquals(0.0, secondNode.getAcb().getTotalAcb(), DELTA_PRECISION);
     assertEquals(0.0, secondNode.getAcb().getAcbPerUnit(), DELTA_PRECISION);
-    assertThat(secondNode.getPnl()).isPresent();
-    assertEquals(49.9, secondNode.getPnl().get(), DELTA_PRECISION);
-    assertTrue(secondNode.getPnlSoldQty().isEmpty());
+    assertThat(secondNode.getRealizedPnl()).isPresent();
+    assertEquals(49.9, secondNode.getRealizedPnl().get(), DELTA_PRECISION);
+    assertTrue(secondNode.getRealizedPnlSoldQty().isEmpty());
   }
 
   @Test
@@ -1760,23 +1760,23 @@ class DataNodeTest {
     assertEquals(10, secondNode.getRunningQuantity(), DELTA_PRECISION);
     assertEquals(38.1, secondNode.getAcb().getTotalAcb(), DELTA_PRECISION);
     assertEquals(3.81, secondNode.getAcb().getAcbPerUnit(), DELTA_PRECISION);
-    assertThat(secondNode.getPnl()).isEmpty();
-    assertTrue(secondNode.getPnlSoldQty().isEmpty());
+    assertThat(secondNode.getRealizedPnl()).isEmpty();
+    assertTrue(secondNode.getRealizedPnlSoldQty().isEmpty());
 
     assertEquals(5.0, thirdNode.getRunningQuantity(), DELTA_PRECISION);
     assertEquals(19.05, thirdNode.getAcb().getTotalAcb(), DELTA_PRECISION);
     assertEquals(3.81, thirdNode.getAcb().getAcbPerUnit(), DELTA_PRECISION); // same as 2nd
-    assertThat(thirdNode.getPnl()).isPresent();
-    assertEquals(31.05, thirdNode.getPnl().get(), DELTA_PRECISION);
-    assertTrue(thirdNode.getPnlSoldQty().isPresent());
-    assertEquals(5.0, thirdNode.getPnlSoldQty().get(), DELTA_PRECISION);
+    assertThat(thirdNode.getRealizedPnl()).isPresent();
+    assertEquals(31.05, thirdNode.getRealizedPnl().get(), DELTA_PRECISION);
+    assertTrue(thirdNode.getRealizedPnlSoldQty().isPresent());
+    assertEquals(5.0, thirdNode.getRealizedPnlSoldQty().get(), DELTA_PRECISION);
     assertThat(thirdNode.isClosingPositionNode()).isFalse();
 
     assertEquals(7.0, fourthNode.getRunningQuantity(), DELTA_PRECISION);
     assertEquals(49.05, fourthNode.getAcb().getTotalAcb(), DELTA_PRECISION);
     assertEquals(7.007142, fourthNode.getAcb().getAcbPerUnit(), DELTA_PRECISION);
-    assertThat(fourthNode.getPnl()).isEmpty();
-    assertTrue(fourthNode.getPnlSoldQty().isEmpty());
+    assertThat(fourthNode.getRealizedPnl()).isEmpty();
+    assertTrue(fourthNode.getRealizedPnlSoldQty().isEmpty());
     assertThat(fourthNode.isClosingPositionNode()).isFalse();
   }
 
@@ -1807,18 +1807,18 @@ class DataNodeTest {
     assertEquals(10, secondNode.getRunningQuantity(), DELTA_PRECISION);
     assertEquals(0.0, secondNode.getAcb().getTotalAcb(), DELTA_PRECISION);
     assertEquals(0.0, secondNode.getAcb().getAcbPerUnit(), DELTA_PRECISION);
-    assertThat(secondNode.getPnl()).isPresent();
-    assertEquals(49.9, secondNode.getPnl().get(), DELTA_PRECISION);
-    assertTrue(secondNode.getPnlSoldQty().isEmpty());
+    assertThat(secondNode.getRealizedPnl()).isPresent();
+    assertEquals(49.9, secondNode.getRealizedPnl().get(), DELTA_PRECISION);
+    assertTrue(secondNode.getRealizedPnlSoldQty().isEmpty());
     assertThat(secondNode.isClosingPositionNode()).isFalse();
 
     assertEquals(5.0, thirdNode.getRunningQuantity(), DELTA_PRECISION);
     assertEquals(0.0, thirdNode.getAcb().getTotalAcb(), DELTA_PRECISION);
     assertEquals(0.0, thirdNode.getAcb().getAcbPerUnit(), DELTA_PRECISION);
-    assertThat(thirdNode.getPnl()).isPresent();
-    assertEquals(50.1, thirdNode.getPnl().get(), DELTA_PRECISION);
-    assertTrue(thirdNode.getPnlSoldQty().isPresent());
-    assertEquals(5.0, thirdNode.getPnlSoldQty().get(), DELTA_PRECISION);
+    assertThat(thirdNode.getRealizedPnl()).isPresent();
+    assertEquals(50.1, thirdNode.getRealizedPnl().get(), DELTA_PRECISION);
+    assertTrue(thirdNode.getRealizedPnlSoldQty().isPresent());
+    assertEquals(5.0, thirdNode.getRealizedPnlSoldQty().get(), DELTA_PRECISION);
     assertThat(thirdNode.isClosingPositionNode()).isFalse();
   }
 
@@ -1855,25 +1855,25 @@ class DataNodeTest {
     assertEquals(10, secondNode.getRunningQuantity(), DELTA_PRECISION);
     assertEquals(0.0, secondNode.getAcb().getTotalAcb(), DELTA_PRECISION);
     assertEquals(0.0, secondNode.getAcb().getAcbPerUnit(), DELTA_PRECISION);
-    assertThat(secondNode.getPnl()).isPresent();
-    assertEquals(49.9, secondNode.getPnl().get(), DELTA_PRECISION);
-    assertTrue(secondNode.getPnlSoldQty().isEmpty());
+    assertThat(secondNode.getRealizedPnl()).isPresent();
+    assertEquals(49.9, secondNode.getRealizedPnl().get(), DELTA_PRECISION);
+    assertTrue(secondNode.getRealizedPnlSoldQty().isEmpty());
     assertThat(secondNode.isClosingPositionNode()).isFalse();
 
     assertEquals(5.0, thirdNode.getRunningQuantity(), DELTA_PRECISION);
     assertEquals(0.0, thirdNode.getAcb().getTotalAcb(), DELTA_PRECISION);
     assertEquals(0.0, thirdNode.getAcb().getAcbPerUnit(), DELTA_PRECISION);
-    assertThat(thirdNode.getPnl()).isPresent();
-    assertEquals(50.1, thirdNode.getPnl().get(), DELTA_PRECISION);
-    assertTrue(thirdNode.getPnlSoldQty().isPresent());
-    assertEquals(5.0, thirdNode.getPnlSoldQty().get(), DELTA_PRECISION);
+    assertThat(thirdNode.getRealizedPnl()).isPresent();
+    assertEquals(50.1, thirdNode.getRealizedPnl().get(), DELTA_PRECISION);
+    assertTrue(thirdNode.getRealizedPnlSoldQty().isPresent());
+    assertEquals(5.0, thirdNode.getRealizedPnlSoldQty().get(), DELTA_PRECISION);
     assertThat(thirdNode.isClosingPositionNode()).isFalse();
 
     assertEquals(7.0, fourthNode.getRunningQuantity(), DELTA_PRECISION);
     assertEquals(30.0, fourthNode.getAcb().getTotalAcb(), DELTA_PRECISION);
     assertEquals(4.285714, fourthNode.getAcb().getAcbPerUnit(), DELTA_PRECISION);
-    assertThat(fourthNode.getPnl()).isEmpty();
-    assertTrue(fourthNode.getPnlSoldQty().isEmpty());
+    assertThat(fourthNode.getRealizedPnl()).isEmpty();
+    assertTrue(fourthNode.getRealizedPnlSoldQty().isEmpty());
     assertThat(fourthNode.isClosingPositionNode()).isFalse();
   }
 
@@ -1904,18 +1904,18 @@ class DataNodeTest {
     assertEquals(10, secondNode.getRunningQuantity(), DELTA_PRECISION);
     assertEquals(0.0, secondNode.getAcb().getTotalAcb(), DELTA_PRECISION);
     assertEquals(0.0, secondNode.getAcb().getAcbPerUnit(), DELTA_PRECISION);
-    assertThat(secondNode.getPnl()).isPresent();
-    assertEquals(49.9, secondNode.getPnl().get(), DELTA_PRECISION);
-    assertTrue(secondNode.getPnlSoldQty().isEmpty());
+    assertThat(secondNode.getRealizedPnl()).isPresent();
+    assertEquals(49.9, secondNode.getRealizedPnl().get(), DELTA_PRECISION);
+    assertTrue(secondNode.getRealizedPnlSoldQty().isEmpty());
     assertThat(secondNode.isClosingPositionNode()).isFalse();
 
     assertEquals(0.0, thirdNode.getRunningQuantity(), DELTA_PRECISION);
     assertEquals(0.0, thirdNode.getAcb().getTotalAcb(), DELTA_PRECISION);
     assertEquals(0.0, thirdNode.getAcb().getAcbPerUnit(), DELTA_PRECISION);
-    assertThat(thirdNode.getPnl()).isPresent();
-    assertEquals(50.1, thirdNode.getPnl().get(), DELTA_PRECISION);
-    assertTrue(thirdNode.getPnlSoldQty().isPresent());
-    assertEquals(10.0, thirdNode.getPnlSoldQty().get(), DELTA_PRECISION);
+    assertThat(thirdNode.getRealizedPnl()).isPresent();
+    assertEquals(50.1, thirdNode.getRealizedPnl().get(), DELTA_PRECISION);
+    assertTrue(thirdNode.getRealizedPnlSoldQty().isPresent());
+    assertEquals(10.0, thirdNode.getRealizedPnlSoldQty().get(), DELTA_PRECISION);
     assertThat(thirdNode.isClosingPositionNode()).isTrue();
   }
 
@@ -2045,8 +2045,8 @@ class DataNodeTest {
     assertEquals(20, secondNode.getRunningQuantity(), DELTA_PRECISION);
     assertEquals(50.1, secondNode.getAcb().getTotalAcb(), DELTA_PRECISION);
     assertEquals(2.505, secondNode.getAcb().getAcbPerUnit(), DELTA_PRECISION);
-    assertThat(secondNode.getPnl()).isEmpty();
-    assertTrue(secondNode.getPnlSoldQty().isEmpty());
+    assertThat(secondNode.getRealizedPnl()).isEmpty();
+    assertTrue(secondNode.getRealizedPnlSoldQty().isEmpty());
   }
 
   @Test
@@ -2069,8 +2069,8 @@ class DataNodeTest {
     assertEquals(2, secondNode.getRunningQuantity(), DELTA_PRECISION);
     assertEquals(50.1, secondNode.getAcb().getTotalAcb(), DELTA_PRECISION);
     assertEquals(25.05, secondNode.getAcb().getAcbPerUnit(), DELTA_PRECISION);
-    assertThat(secondNode.getPnl()).isEmpty();
-    assertTrue(secondNode.getPnlSoldQty().isEmpty());
+    assertThat(secondNode.getRealizedPnl()).isEmpty();
+    assertTrue(secondNode.getRealizedPnlSoldQty().isEmpty());
   }
 
   // this doesn't cover a new unknown event type, its the default UNRECOGNIZED one which proto gens

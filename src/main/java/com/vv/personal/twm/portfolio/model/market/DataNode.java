@@ -47,8 +47,8 @@ public final class DataNode {
   private DataNode prev;
   private double runningQuantity;
   private ACB acb;
-  private Optional<Double> pnl;
-  private Optional<Double> pnlSoldQty;
+  private Optional<Double> realizedPnl;
+  private Optional<Double> realizedPnlSoldQty;
   private boolean isClosingPositionNode;
   private boolean oneTimeProcessed; // helps in enforcing single time calc and not mistaken re-runs
 
@@ -59,8 +59,8 @@ public final class DataNode {
     this.acb = null;
     this.runningQuantity = instrument.getQty();
     this.oneTimeProcessed = false;
-    this.pnl = Optional.empty();
-    this.pnlSoldQty = Optional.empty();
+    this.realizedPnl = Optional.empty();
+    this.realizedPnlSoldQty = Optional.empty();
     this.isClosingPositionNode = false;
 
     eventTypeOpMap =
@@ -190,7 +190,7 @@ public final class DataNode {
 
     try {
       String childTickerSymbol = instrument.getMetaDataMap().get(KEY_CHILD_TICKER);
-      // SPINOFF_PCT doesn't impact parent qty
+      // SPINOFF_PCT doesn't impact parent qty nor pnl
       qty = prev.getRunningQuantity();
       if (DoubleMathUtil.eq(qty, 0.0)) { // todo - write test
         log.warn(
@@ -316,11 +316,11 @@ public final class DataNode {
       if (DoubleMathUtil.lt(totalAcb, 0.0)) {
         // special event, as SPINOFF_FMV caused the total acb to go negative, therefore triggering a
         // capital gain without actual selling
-        pnl = Optional.of(-1 * totalAcb);
+        realizedPnl = Optional.of(-1 * totalAcb);
         totalAcb = 0.0; // clamp
         log.info(
             "*** SPINOFF_FMV triggered a negative total ACB, therefore capital gain of {}",
-            pnl.get());
+            realizedPnl.get());
       }
 
       acbU = totalAcb / qty;
@@ -409,9 +409,11 @@ public final class DataNode {
       if (DoubleMathUtil.lt(totalAcb, 0.0)) {
         // special event, as ROC caused the total acb to go negative, therefore triggering a capital
         // gain without actual selling
-        pnl = Optional.of(-1 * totalAcb);
+        realizedPnl = Optional.of(-1 * totalAcb);
         totalAcb = 0.0; // clamp for future blocks
-        log.info("*** ROC triggered a negative total ACB, therefore capital gain of {}", pnl.get());
+        log.info(
+            "*** ROC triggered a negative total ACB, therefore capital gain of {}",
+            realizedPnl.get());
       }
       acbU = totalAcb / qty;
 
@@ -534,8 +536,8 @@ public final class DataNode {
       // original pnl formula => (price-per-share - acbu) * sold-qty
       // => pps * sold-qty - acbu * sold-qty
       // => sold-price-from-txn - acbu * sold-qty
-      pnl = Optional.of(getImntPrice() - acbU * qty);
-      pnlSoldQty = Optional.of(qty);
+      realizedPnl = Optional.of(getImntPrice() - acbU * qty);
+      realizedPnlSoldQty = Optional.of(qty);
 
       // handle oversell + position close, disallow short selling
       qty = Math.max(0.0, prev.getRunningQuantity() - qty);
@@ -632,16 +634,20 @@ public final class DataNode {
         runningQuantity > 0 ? totalAcb / runningQuantity : 0.0; // looks like position closure if 0 */
   }
 
+  public Optional<String> getPricePerShare() {
+    return Optional.ofNullable(instrument.getMetaDataMap().get("pricePerShare"));
+  }
+
+  public double getImntPrice() {
+    return instrument.getTicker().getData(0).getPrice();
+  }
+
   private String getImntSymbol() {
     return instrument.getTicker().getSymbol();
   }
 
   int getDate() {
     return instrument.getTicker().getData(0).getDate();
-  }
-
-  private double getImntPrice() {
-    return instrument.getTicker().getData(0).getPrice();
   }
 
   private MarketDataProto.AccountType getAccountType() {

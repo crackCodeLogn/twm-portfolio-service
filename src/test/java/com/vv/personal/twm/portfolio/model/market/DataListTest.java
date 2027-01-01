@@ -118,29 +118,29 @@ class DataListTest {
     assertEquals(50.1, result.get(0).getAcb().getTotalAcb(), DELTA_PRECISION);
     assertEquals(5.01, result.get(0).getAcb().getAcbPerUnit(), DELTA_PRECISION);
     assertEquals(MarketDataProto.EventType.ET_BUY, result.get(0).getInstrument().getEventType());
-    assertTrue(result.get(0).getPnl().isEmpty());
+    assertTrue(result.get(0).getRealizedPnl().isEmpty());
     assertFalse(result.get(0).isClosingPositionNode());
 
     assertEquals(30, result.get(1).getRunningQuantity(), DELTA_PRECISION);
     assertEquals(150.1, result.get(1).getAcb().getTotalAcb(), DELTA_PRECISION);
     assertEquals(5.0033333, result.get(1).getAcb().getAcbPerUnit(), DELTA_PRECISION);
     assertEquals(MarketDataProto.EventType.ET_BUY, result.get(1).getInstrument().getEventType());
-    assertTrue(result.get(1).getPnl().isEmpty());
+    assertTrue(result.get(1).getRealizedPnl().isEmpty());
     assertFalse(result.get(1).isClosingPositionNode());
 
     assertEquals(25, result.get(2).getRunningQuantity(), DELTA_PRECISION);
     assertEquals(125.0833325, result.get(2).getAcb().getTotalAcb(), DELTA_PRECISION);
     assertEquals(5.0033333, result.get(2).getAcb().getAcbPerUnit(), DELTA_PRECISION);
     assertEquals(MarketDataProto.EventType.ET_SELL, result.get(2).getInstrument().getEventType());
-    assertFalse(result.get(2).getPnl().isEmpty());
-    assertEquals(94.9833335, result.get(2).getPnl().get(), DELTA_PRECISION);
+    assertFalse(result.get(2).getRealizedPnl().isEmpty());
+    assertEquals(94.9833335, result.get(2).getRealizedPnl().get(), DELTA_PRECISION);
     assertFalse(result.get(2).isClosingPositionNode());
 
     assertEquals(35, result.get(3).getRunningQuantity(), DELTA_PRECISION);
     assertEquals(275.0833325, result.get(3).getAcb().getTotalAcb(), DELTA_PRECISION);
     assertEquals(7.859523786, result.get(3).getAcb().getAcbPerUnit(), DELTA_PRECISION);
     assertEquals(MarketDataProto.EventType.ET_BUY, result.get(3).getInstrument().getEventType());
-    assertTrue(result.get(3).getPnl().isEmpty());
+    assertTrue(result.get(3).getRealizedPnl().isEmpty());
     assertEquals(dataList.getTail(), result.get(3));
     assertFalse(result.get(3).isClosingPositionNode());
   }
@@ -175,29 +175,29 @@ class DataListTest {
     assertEquals(50.1, result.get(0).getAcb().getTotalAcb(), DELTA_PRECISION);
     assertEquals(5.01, result.get(0).getAcb().getAcbPerUnit(), DELTA_PRECISION);
     assertEquals(MarketDataProto.EventType.ET_BUY, result.get(0).getInstrument().getEventType());
-    assertTrue(result.get(0).getPnl().isEmpty());
+    assertTrue(result.get(0).getRealizedPnl().isEmpty());
     assertFalse(result.get(0).isClosingPositionNode());
 
     assertEquals(20, result.get(1).getRunningQuantity(), DELTA_PRECISION);
     assertEquals(100.4, result.get(1).getAcb().getTotalAcb(), DELTA_PRECISION);
     assertEquals(5.02, result.get(1).getAcb().getAcbPerUnit(), DELTA_PRECISION);
     assertEquals(MarketDataProto.EventType.ET_BUY, result.get(1).getInstrument().getEventType());
-    assertTrue(result.get(1).getPnl().isEmpty());
+    assertTrue(result.get(1).getRealizedPnl().isEmpty());
     assertFalse(result.get(1).isClosingPositionNode());
 
     assertEquals(15, result.get(2).getRunningQuantity(), DELTA_PRECISION);
     assertEquals(75.3, result.get(2).getAcb().getTotalAcb(), DELTA_PRECISION);
     assertEquals(5.02, result.get(2).getAcb().getAcbPerUnit(), DELTA_PRECISION);
     assertEquals(MarketDataProto.EventType.ET_SELL, result.get(2).getInstrument().getEventType());
-    assertFalse(result.get(2).getPnl().isEmpty());
-    assertEquals(44.9, result.get(2).getPnl().get(), DELTA_PRECISION);
+    assertFalse(result.get(2).getRealizedPnl().isEmpty());
+    assertEquals(44.9, result.get(2).getRealizedPnl().get(), DELTA_PRECISION);
     assertFalse(result.get(2).isClosingPositionNode());
 
     assertEquals(25, result.get(3).getRunningQuantity(), DELTA_PRECISION);
     assertEquals(165.3, result.get(3).getAcb().getTotalAcb(), DELTA_PRECISION);
     assertEquals(6.612, result.get(3).getAcb().getAcbPerUnit(), DELTA_PRECISION);
     assertEquals(MarketDataProto.EventType.ET_BUY, result.get(3).getInstrument().getEventType());
-    assertTrue(result.get(3).getPnl().isEmpty());
+    assertTrue(result.get(3).getRealizedPnl().isEmpty());
     assertEquals(dataList.getTail(), result.get(3));
     assertFalse(result.get(3).isClosingPositionNode());
   }
@@ -240,52 +240,52 @@ class DataListTest {
     assertEquals(3000, result.get(0).getAcb().getTotalAcb(), DELTA_PRECISION2);
     assertEquals(30, result.get(0).getAcb().getAcbPerUnit(), DELTA_PRECISION2);
     assertEquals(MarketDataProto.EventType.ET_BUY, result.get(0).getInstrument().getEventType());
-    assertTrue(result.get(0).getPnl().isEmpty());
-    assertTrue(result.get(0).getPnlSoldQty().isEmpty());
+    assertTrue(result.get(0).getRealizedPnl().isEmpty());
+    assertTrue(result.get(0).getRealizedPnlSoldQty().isEmpty());
     assertFalse(result.get(0).isClosingPositionNode());
 
     assertEquals(195, result.get(1).getRunningQuantity(), DELTA_PRECISION2);
     assertEquals(6049.50, result.get(1).getAcb().getTotalAcb(), DELTA_PRECISION2);
     assertEquals(31.02, result.get(1).getAcb().getAcbPerUnit(), DELTA_PRECISION2);
     assertEquals(MarketDataProto.EventType.ET_BUY, result.get(1).getInstrument().getEventType());
-    assertTrue(result.get(1).getPnl().isEmpty());
-    assertTrue(result.get(1).getPnlSoldQty().isEmpty());
+    assertTrue(result.get(1).getRealizedPnl().isEmpty());
+    assertTrue(result.get(1).getRealizedPnlSoldQty().isEmpty());
     assertFalse(result.get(1).isClosingPositionNode());
 
     assertEquals(255, result.get(2).getRunningQuantity(), DELTA_PRECISION2);
     assertEquals(8264.70, result.get(2).getAcb().getTotalAcb(), DELTA_PRECISION2);
     assertEquals(32.41, result.get(2).getAcb().getAcbPerUnit(), DELTA_PRECISION2);
     assertEquals(MarketDataProto.EventType.ET_BUY, result.get(2).getInstrument().getEventType());
-    assertTrue(result.get(2).getPnl().isEmpty());
-    assertTrue(result.get(2).getPnlSoldQty().isEmpty());
+    assertTrue(result.get(2).getRealizedPnl().isEmpty());
+    assertTrue(result.get(2).getRealizedPnlSoldQty().isEmpty());
     assertFalse(result.get(2).isClosingPositionNode());
 
     assertEquals(235, result.get(3).getRunningQuantity(), DELTA_PRECISION2);
     assertEquals(7616.488, result.get(3).getAcb().getTotalAcb(), DELTA_PRECISION2); // 7616.50
     assertEquals(32.41, result.get(3).getAcb().getAcbPerUnit(), DELTA_PRECISION2);
     assertEquals(MarketDataProto.EventType.ET_SELL, result.get(3).getInstrument().getEventType());
-    assertFalse(result.get(3).getPnl().isEmpty());
-    assertEquals(30.98, result.get(3).getPnl().get(), DELTA_PRECISION2); // 31
-    assertFalse(result.get(3).getPnlSoldQty().isEmpty());
-    assertEquals(20, result.get(3).getPnlSoldQty().get(), DELTA_PRECISION2);
+    assertFalse(result.get(3).getRealizedPnl().isEmpty());
+    assertEquals(30.98, result.get(3).getRealizedPnl().get(), DELTA_PRECISION2); // 31
+    assertFalse(result.get(3).getRealizedPnlSoldQty().isEmpty());
+    assertEquals(20, result.get(3).getRealizedPnlSoldQty().get(), DELTA_PRECISION2);
     assertFalse(result.get(3).isClosingPositionNode());
 
     assertEquals(345, result.get(4).getRunningQuantity(), DELTA_PRECISION2);
     assertEquals(12024.188, result.get(4).getAcb().getTotalAcb(), DELTA_PRECISION2); // 12024.20
     assertEquals(34.85, result.get(4).getAcb().getAcbPerUnit(), DELTA_PRECISION2);
     assertEquals(MarketDataProto.EventType.ET_BUY, result.get(4).getInstrument().getEventType());
-    assertTrue(result.get(4).getPnl().isEmpty());
-    assertTrue(result.get(4).getPnlSoldQty().isEmpty());
+    assertTrue(result.get(4).getRealizedPnl().isEmpty());
+    assertTrue(result.get(4).getRealizedPnlSoldQty().isEmpty());
     assertFalse(result.get(4).isClosingPositionNode());
 
     assertEquals(323, result.get(5).getRunningQuantity(), DELTA_PRECISION2);
     assertEquals(11257.428, result.get(5).getAcb().getTotalAcb(), DELTA_PRECISION2); // 11257.50
     assertEquals(34.85, result.get(5).getAcb().getAcbPerUnit(), DELTA_PRECISION2);
     assertEquals(MarketDataProto.EventType.ET_SELL, result.get(5).getInstrument().getEventType());
-    assertFalse(result.get(5).getPnl().isEmpty());
-    assertEquals(75.6201, result.get(5).getPnl().get(), DELTA_PRECISION2); // 75.68
-    assertFalse(result.get(5).getPnlSoldQty().isEmpty());
-    assertEquals(22, result.get(5).getPnlSoldQty().get(), DELTA_PRECISION2);
+    assertFalse(result.get(5).getRealizedPnl().isEmpty());
+    assertEquals(75.6201, result.get(5).getRealizedPnl().get(), DELTA_PRECISION2); // 75.68
+    assertFalse(result.get(5).getRealizedPnlSoldQty().isEmpty());
+    assertEquals(22, result.get(5).getRealizedPnlSoldQty().get(), DELTA_PRECISION2);
     assertFalse(result.get(5).isClosingPositionNode());
   }
 
@@ -474,7 +474,7 @@ class DataListTest {
     assertEquals(5.01, result.getFirst().getAcb().getAcbPerUnit(), DELTA_PRECISION);
     assertEquals(
         MarketDataProto.EventType.ET_BUY, result.getFirst().getInstrument().getEventType());
-    assertTrue(result.getFirst().getPnl().isEmpty());
+    assertTrue(result.getFirst().getRealizedPnl().isEmpty());
     assertFalse(result.getFirst().isClosingPositionNode());
     assertThat(result.get(0).getDate()).isEqualTo(20240909);
     assertThat(result.get(0).getPrev()).isNull();
@@ -485,7 +485,7 @@ class DataListTest {
     assertEquals(150.1, result.get(1).getAcb().getTotalAcb(), DELTA_PRECISION);
     assertEquals(5.0033333, result.get(1).getAcb().getAcbPerUnit(), DELTA_PRECISION);
     assertEquals(MarketDataProto.EventType.ET_BUY, result.get(1).getInstrument().getEventType());
-    assertTrue(result.get(1).getPnl().isEmpty());
+    assertTrue(result.get(1).getRealizedPnl().isEmpty());
     assertFalse(result.get(1).isClosingPositionNode());
 
     assertThat(result.get(2).getDate()).isEqualTo(20240913);
@@ -494,8 +494,8 @@ class DataListTest {
     assertEquals(125.0833325, result.get(2).getAcb().getTotalAcb(), DELTA_PRECISION);
     assertEquals(5.0033333, result.get(2).getAcb().getAcbPerUnit(), DELTA_PRECISION);
     assertEquals(MarketDataProto.EventType.ET_SELL, result.get(2).getInstrument().getEventType());
-    assertFalse(result.get(2).getPnl().isEmpty());
-    assertEquals(94.9833335, result.get(2).getPnl().get(), DELTA_PRECISION);
+    assertFalse(result.get(2).getRealizedPnl().isEmpty());
+    assertEquals(94.9833335, result.get(2).getRealizedPnl().get(), DELTA_PRECISION);
     assertFalse(result.get(2).isClosingPositionNode());
 
     assertThat(result.get(3).getDate()).isEqualTo(20240920);
@@ -504,7 +504,7 @@ class DataListTest {
     assertEquals(275.0833325, result.get(3).getAcb().getTotalAcb(), DELTA_PRECISION);
     assertEquals(7.859523786, result.get(3).getAcb().getAcbPerUnit(), DELTA_PRECISION);
     assertEquals(MarketDataProto.EventType.ET_BUY, result.get(3).getInstrument().getEventType());
-    assertTrue(result.get(3).getPnl().isEmpty());
+    assertTrue(result.get(3).getRealizedPnl().isEmpty());
     assertEquals(dataList.getTail(), result.get(3));
     assertFalse(result.get(3).isClosingPositionNode());
   }

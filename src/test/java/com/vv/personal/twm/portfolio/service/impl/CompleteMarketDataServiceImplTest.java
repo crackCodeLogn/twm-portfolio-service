@@ -2,6 +2,10 @@ package com.vv.personal.twm.portfolio.service.impl;
 
 import static com.vv.personal.twm.portfolio.TestConstants.DELTA_PRECISION;
 import static com.vv.personal.twm.portfolio.TestConstants.DELTA_PRECISION2;
+import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_CHILD_RATIO_QTY;
+import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_CHILD_TICKER;
+import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_FMV_PER_CHILD;
+import static com.vv.personal.twm.portfolio.constants.GlobalConstants.KEY_REDUCES_PARENT_ACB;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
@@ -100,9 +104,9 @@ class CompleteMarketDataServiceImplTest {
     assertTrue(result.containsKey("BNS.TO"));
     DataList bnsTfsaList = result.get("BNS.TO").get(MarketDataProto.AccountType.TFSA);
     assertNotNull(bnsTfsaList);
-    assertEquals(1, bnsTfsaList.getBlocks());
-    assertEquals(100, bnsTfsaList.getHead().getAcb().getTotalAcb(), DELTA_PRECISION);
-    assertEquals(5, bnsTfsaList.getHead().getAcb().getAcbPerUnit(), DELTA_PRECISION);
+    assertEquals(2, bnsTfsaList.getBlocks());
+    assertEquals(200, bnsTfsaList.getHead().getAcb().getTotalAcb(), DELTA_PRECISION);
+    assertEquals(2, bnsTfsaList.getHead().getAcb().getAcbPerUnit(), DELTA_PRECISION);
   }
 
   @Test
@@ -890,22 +894,32 @@ class CompleteMarketDataServiceImplTest {
     MarketDataProto.Portfolio portfolio =
         MarketDataProto.Portfolio.newBuilder().addAllInstruments(generateTestInstruments()).build();
 
+    when(tickerDataWarehouseService.getDates())
+        .thenReturn(
+            Lists.newArrayList(
+                DateFormatUtil.getLocalDate(20240909),
+                DateFormatUtil.getLocalDate(20240912),
+                DateFormatUtil.getLocalDate(20240913),
+                DateFormatUtil.getLocalDate(20240914),
+                DateFormatUtil.getLocalDate(20240920)));
+
     completeMarketDataService.populate(portfolio);
     completeMarketDataService.computeAcb();
-    completeMarketDataService.populateSellPnlData();
+    completeMarketDataService.computePnL();
 
     var sellMap = completeMarketDataService.getImntSellRecordMap();
     System.out.println(sellMap);
-    assertEquals(1, sellMap.size());
+    assertEquals(2, sellMap.size());
     assertTrue(sellMap.containsKey("CM.TO"), "Should contain records for cm.to");
     assertFalse(
         sellMap.get("CM.TO").containsKey(MarketDataProto.AccountType.NR),
         "NR account only had a BUY, so it should not have a SellRecord");
+
     var accountMap = sellMap.get("CM.TO").get(MarketDataProto.AccountType.TFSA);
     assertNotNull(accountMap);
     List<SellRecord> records = accountMap.get(20240913);
     assertEquals(1, records.size());
-    SellRecord record = records.get(0);
+    SellRecord record = records.getFirst();
 
     assertEquals(94.95, record.pnL(), DELTA_PRECISION);
     assertEquals(5.0, record.quantity(), DELTA_PRECISION);
@@ -916,6 +930,22 @@ class CompleteMarketDataServiceImplTest {
     // known, because profit was too much, crashing the ACB => 120 > 50.1
     assertEquals(25.05, record.currentAcb().getTotalAcb(), DELTA_PRECISION);
     assertEquals(5.01, record.currentAcb().getAcbPerUnit(), DELTA_PRECISION);
+
+    accountMap = sellMap.get("BNS.TO").get(MarketDataProto.AccountType.TFSA);
+    assertNotNull(accountMap);
+    records = accountMap.get(20240914);
+    assertEquals(1, records.size());
+    record = records.getFirst();
+
+    assertEquals(100.0, record.pnL(), DELTA_PRECISION);
+    assertEquals(0.0, record.quantity(), DELTA_PRECISION);
+    assertEquals(0.0, record.soldPrice(), DELTA_PRECISION);
+    assertFalse(record.closingPosition());
+    assertEquals(200, record.preAcb().getTotalAcb(), DELTA_PRECISION);
+    assertEquals(2, record.preAcb().getAcbPerUnit(), DELTA_PRECISION);
+    // cap gain got triggered, resetting acb to 0.0
+    assertEquals(0.0, record.currentAcb().getTotalAcb(), DELTA_PRECISION);
+    assertEquals(0.0, record.currentAcb().getAcbPerUnit(), DELTA_PRECISION);
   }
 
   /* Result of tickerDataWarehouseService.getImntsForDate() is not of consequence here, progress is */
@@ -965,9 +995,26 @@ class CompleteMarketDataServiceImplTest {
         TestInstrument.builder()
             .symbol("bns.to")
             .name("bank of nova scotia")
-            .qty(20)
-            .price(100)
+            .qty(100)
+            .price(200)
             .date(20240912)
+            .build()
+            .getInstrument(),
+        TestInstrument.builder()
+            .symbol("bns.to")
+            .name("bank of nova scotia")
+            .date(20240914)
+            .eventType(MarketDataProto.EventType.ET_SPINOFF_FMV)
+            .metadata(
+                Map.of(
+                    KEY_FMV_PER_CHILD,
+                    "12",
+                    KEY_REDUCES_PARENT_ACB,
+                    "true",
+                    KEY_CHILD_RATIO_QTY,
+                    ".25",
+                    KEY_CHILD_TICKER,
+                    "B.TO"))
             .build()
             .getInstrument(),
         TestInstrument.builder()
